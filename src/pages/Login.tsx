@@ -16,7 +16,7 @@ export default function Login() {
 
     try {
       await authService.login(email, password);
-      navigate('/');
+      navigate('/dashboard');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'An error occurred');
     } finally {
