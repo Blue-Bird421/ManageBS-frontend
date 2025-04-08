@@ -4,13 +4,8 @@ import { Upload, Download, Trash2, Receipt, LogOut } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { transactionService, Transaction } from '../services/transactions';
 import { authService } from '../services/auth';
-// import OpenAI from 'openai';
-
-// const openai = new OpenAI({
-//   baseURL: 'https://api.deepseek.com',
-//   apiKey: process.env.DEEPSEEK_API_KEY,
-//   dangerouslyAllowBrowser: true,
-// });
+import { Button } from '../components/ui/button';
+import { Input } from '../components/ui/input';
 
 export default function Dashboard() {
   const navigate = useNavigate();
@@ -36,9 +31,7 @@ export default function Dashboard() {
     }
   };
 
-  const handleStatementUpload = async (
-    event: React.ChangeEvent<HTMLInputElement>
-  ) => {
+  const handleStatementUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     if (!file) return;
 
@@ -53,22 +46,9 @@ export default function Dashboard() {
     } finally {
       setUploadingStatement(false);
     }
-
-    // try {
-    //   const response = await openai.files.create({
-    //     file: fs.createReadStream('yourfile.pdf'),
-    //     purpose: 'fine-tune',
-    //   });
-    //   console.log('File Uploaded:', response);
-    // } catch (error) {
-    //   console.error('Error uploading file:', error);
-    // }
   };
 
-  const handleBillUpload = async (
-    event: React.ChangeEvent<HTMLInputElement>,
-    transactionId: string
-  ) => {
+  const handleBillUpload = async (event: React.ChangeEvent<HTMLInputElement>, transactionId: string) => {
     const file = event.target.files?.[0];
     if (!file) return;
 
@@ -134,34 +114,33 @@ export default function Dashboard() {
 
   const handleLogout = async () => {
     await authService.logout();
-    navigate('/login');
+    navigate('/');
   };
 
   return (
-    <div className="min-h-screen bg-gray-100">
-      <nav className="bg-white shadow-sm">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex justify-between items-center">
-          <h1 className="text-2xl font-bold text-gray-900">
-            Bank Statement Manager
-          </h1>
-          <button
+    <div className="min-h-screen bg-background">
+      <header className="border-b">
+        <div className="container mx-auto px-4 h-16 flex items-center justify-between">
+          <h1 className="text-2xl font-bold">Bank Statement Manager</h1>
+          <Button
+            variant="ghost"
             onClick={handleLogout}
-            className="flex items-center text-gray-600 hover:text-gray-900"
+            className="flex items-center gap-2"
           >
-            <LogOut className="w-5 h-5 mr-2" />
+            <LogOut className="w-4 h-4" />
             Logout
-          </button>
+          </Button>
         </div>
-      </nav>
+      </header>
 
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+      <main className="container mx-auto px-4 py-8">
         {error && (
-          <div className="mb-4 bg-red-50 text-red-500 p-4 rounded-lg">
+          <div className="mb-4 bg-destructive/10 text-destructive p-4 rounded-lg">
             {error}
           </div>
         )}
 
-        <div className="mb-8 flex flex-col sm:flex-row gap-4 items-start sm:items-center">
+        <div className="mb-8 flex flex-col sm:flex-row gap-4">
           <div className="relative">
             <input
               type="file"
@@ -170,141 +149,105 @@ export default function Dashboard() {
               className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
               disabled={uploadingStatement}
             />
-            <button
-              className={`flex items-center px-4 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 ${
-                uploadingStatement ? 'opacity-50 cursor-not-allowed' : ''
-              }`}
-            >
-              <Upload className="w-5 h-5 mr-2" />
+            <Button disabled={uploadingStatement} className="flex items-center gap-2">
+              <Upload className="w-4 h-4" />
               {uploadingStatement ? 'Uploading...' : 'Upload Statement'}
-            </button>
+            </Button>
           </div>
 
-          <button
-            onClick={handleDownloadBills}
-            className="flex items-center px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-green-500"
-          >
-            <Download className="w-5 h-5 mr-2" />
+          <Button variant="secondary" className="flex items-center gap-2">
+            <Download className="w-4 h-4" />
             Download Bills
-          </button>
+          </Button>
         </div>
 
         <div className="mb-6 grid grid-cols-1 sm:grid-cols-3 gap-4">
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
-              Start Date
-            </label>
-            <input
+          <div className="space-y-2">
+            <label className="text-sm font-medium">Start Date</label>
+            <Input
               type="date"
               value={dateFilter.start}
-              onChange={(e) =>
-                setDateFilter((prev) => ({ ...prev, start: e.target.value }))
-              }
-              className="block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm"
+              onChange={(e) => setDateFilter(prev => ({ ...prev, start: e.target.value }))}
             />
           </div>
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
-              End Date
-            </label>
-            <input
+          <div className="space-y-2">
+            <label className="text-sm font-medium">End Date</label>
+            <Input
               type="date"
               value={dateFilter.end}
-              onChange={(e) =>
-                setDateFilter((prev) => ({ ...prev, end: e.target.value }))
-              }
-              className="block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm"
+              onChange={(e) => setDateFilter(prev => ({ ...prev, end: e.target.value }))}
             />
           </div>
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
-              Merchant Name
-            </label>
-            <input
+          <div className="space-y-2">
+            <label className="text-sm font-medium">Merchant Name</label>
+            <Input
               type="text"
               value={merchantFilter}
               onChange={(e) => setMerchantFilter(e.target.value)}
               placeholder="Search merchants..."
-              className="block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm"
             />
           </div>
         </div>
 
-        <div className="bg-white shadow-sm rounded-lg overflow-hidden">
-          <table className="min-w-full divide-y divide-gray-200">
-            <thead className="bg-gray-50">
-              <tr>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  Date
-                </th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  Description
-                </th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  Amount
-                </th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  Merchant
-                </th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  Bill
-                </th>
-              </tr>
-            </thead>
-            <tbody className="bg-white divide-y divide-gray-200">
-              {transactions.map((transaction) => (
-                <tr key={transaction.id}>
-                  <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                    {format(new Date(transaction.date), 'MMM d, yyyy')}
-                  </td>
-                  <td className="px-6 py-4 text-sm text-gray-900">
-                    {transaction.description}
-                  </td>
-                  <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                    {transaction.amount.toFixed(2)}
-                  </td>
-                  <td className="px-6 py-4 text-sm text-gray-900">
-                    {transaction.merchant_name}
-                  </td>
-                  <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                    {transaction.bill ? (
-                      <div className="flex items-center space-x-2">
-                        <span className="text-green-600">Uploaded</span>
-                        <button
-                          onClick={() => handleDeleteBill(transaction.id)}
-                          className="text-red-600 hover:text-red-700"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
-                      </div>
-                    ) : (
-                      <div className="relative">
-                        <input
-                          type="file"
-                          accept=".pdf"
-                          onChange={(e) => handleBillUpload(e, transaction.id)}
-                          className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
-                          disabled={uploadingBill === transaction.id}
-                        />
-                        <button
-                          className={`flex items-center text-indigo-600 hover:text-indigo-700 ${
-                            uploadingBill === transaction.id
-                              ? 'opacity-50 cursor-not-allowed'
-                              : ''
-                          }`}
-                        >
-                          <Receipt className="w-4 h-4 mr-1" />
-                          {uploadingBill === transaction.id
-                            ? 'Extracting...'
-                            : 'Upload Bill'}
-                        </button>
-                      </div>
-                    )}
-                  </td>
+        <div className="rounded-lg border bg-card">
+          <div className="overflow-x-auto">
+            <table className="w-full">
+              <thead>
+                <tr className="border-b transition-colors hover:bg-muted/50">
+                  <th className="h-10 px-4 text-left align-middle font-medium text-muted-foreground">Date</th>
+                  <th className="h-10 px-4 text-left align-middle font-medium text-muted-foreground">Description</th>
+                  <th className="h-10 px-4 text-left align-middle font-medium text-muted-foreground">Amount</th>
+                  <th className="h-10 px-4 text-left align-middle font-medium text-muted-foreground">Merchant</th>
+                  <th className="h-10 px-4 text-left align-middle font-medium text-muted-foreground">Bill</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {transactions.map((transaction) => (
+                  <tr key={transaction.id} className="border-b transition-colors hover:bg-muted/50">
+                    <td className="p-4 align-middle">
+                      {format(new Date(transaction.date), 'MMM d, yyyy')}
+                    </td>
+                    <td className="p-4 align-middle">{transaction.description}</td>
+                    <td className="p-4 align-middle">{transaction.amount.toFixed(2)}</td>
+                    <td className="p-4 align-middle">{transaction.merchant_name}</td>
+                    <td className="p-4 align-middle">
+                      {transaction.bill ? (
+                        <div className="flex items-center gap-2">
+                          <span className="text-green-600">Uploaded</span>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => handleDeleteBill(transaction.id)}
+                            className="text-destructive hover:text-destructive/90"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </Button>
+                        </div>
+                      ) : (
+                        <div className="relative">
+                          <input
+                            type="file"
+                            accept=".pdf"
+                            onChange={(e) => handleBillUpload(e, transaction.id)}
+                            className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+                            disabled={uploadingBill === transaction.id}
+                          />
+                          <Button
+                            variant="ghost"
+                            disabled={uploadingBill === transaction.id}
+                            className="flex items-center gap-2"
+                          >
+                            <Receipt className="w-4 h-4" />
+                            {uploadingBill === transaction.id ? 'Uploading...' : 'Upload Bill'}
+                          </Button>
+                        </div>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </div>
       </main>
     </div>
