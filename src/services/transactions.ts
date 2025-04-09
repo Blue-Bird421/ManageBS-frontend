@@ -15,7 +15,8 @@ export const transactionService = {
   async fetchTransactions(): Promise<any> {
     const { data, error } = await supabase
       .from('transactions')
-      .select('*');
+      .select('*')
+      .order('date', { ascending: true });
 
     if (error) throw error;
     return data;
@@ -24,6 +25,13 @@ export const transactionService = {
   async uploadStatement(file: File): Promise<any> {
     const formData = new FormData();
     formData.append('file', file);
+
+    // Retrieve the user ID from Supabase
+    const { data: { user }, error: userError } = await supabase.auth.getUser();
+    if (userError || !user) {
+      throw new Error('User not authenticated');
+    }
+    formData.append('userId', user.id); // Add user ID to the form data
 
     const response = await fetch(`${server_URL}/api/transactions/statement`, {
       method: 'POST',
@@ -41,8 +49,6 @@ export const transactionService = {
       .from('transactions')
       .insert(
         statementData.map((item: { date: string; description: string; amount: string }) => {
-          // const [day, month, year] = item.date.split('.');
-          // const isoDate = `${year}-${month}-${day}`;
           const numericAmount = parseFloat(item.amount.replace('.', '').replace(',', '.'));
           return {
             date: item.date,
@@ -51,7 +57,7 @@ export const transactionService = {
           };
         })
       );
-    if (error){
+    if (error) {
       console.error('Error inserting transactions:', error);
       throw error;
     }
