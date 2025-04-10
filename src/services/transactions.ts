@@ -49,7 +49,7 @@ export const transactionService = {
       .from('transactions')
       .insert(
         statementData.map((item: { date: string; description: string; amount: string }) => {
-          const numericAmount = parseFloat(item.amount.replace('.', '').replace(',', '.'));
+          const numericAmount = parseFloat(item.amount.replace('.', ',').replace(',', '.'));
           return {
             date: item.date,
             description: item.description,
@@ -66,20 +66,105 @@ export const transactionService = {
   },
 
   async uploadBill(transactionId: string, bill: ArrayBuffer) {
+    // Retrieve the user ID from Supabase
+    const { data: {user}, error: userError } = await supabase.auth.getUser();
+    if (userError || !user) {
+      throw new Error('User not authenticated');
+    }
+
+    const userId = user.id; // Get the user ID
+    const fileName = `${transactionId}.pdf`; // File name as transactionId with .pdf extension
+    const filePath = `${userId}/${fileName}`; // Path in the bucket: userId/transactionId.pdf
+
+    // Upload the bill to the 'bills' bucket in Supabase Storage
+    const { error: uploadError } = await supabase.storage
+      .from('bills')
+      .upload(filePath, bill, {
+        contentType: 'application/pdf', // Specify the content type as PDF
+        upsert: true, // Overwrite if the file already exists
+      });
+
+    if (uploadError) {
+      console.error('Error uploading bill:', uploadError);
+      throw uploadError;
+    }
+
+    // Update the transaction record in the database to set the bill to null
     const { error } = await supabase
       .from('transactions')
-      .update({ bill })
+      .update({ bill: true })
       .eq('id', transactionId);
 
-    if (error) throw error;
+    if (error) {
+      console.error('Error updating transaction record:', error);
+      throw error;
+    }
+
+    console.log(`Bill uploaded successfully to path: ${filePath}`);
+  },
+
+  async fetchBill(transactionId: string): Promise<any> {
+    const { data: { user }, error: userError } = await supabase.auth.getUser();
+    if (userError || !user) {
+      throw new Error('User not authenticated');
+    }
+
+    // Fetch the bill from Supabase Storage
+    const { data, error } = await supabase
+      .storage
+      .from('bills')
+      .download(`${user.id}/${transactionId}.pdf`);
+    if (error) {
+      console.error('Error downloading bill:', error);
+      throw error;
+    }
+
+    // Convert the downloaded data to ArrayBuffer
+    const reader = new FileReader();
+    return new Promise((resolve, reject) => {
+      reader.onload = () => {
+        const arrayBuffer = reader.result;
+        resolve(arrayBuffer);
+      };
+      reader.onerror = (err) => {
+        console.error('Error reading bill:', err);
+        reject(err);
+      };
+      reader.readAsArrayBuffer(data);
+    });
   },
 
   async deleteBill(transactionId: string) {
+    // Retrieve the user ID from Supabase
+    const { data: {user}, error: userError } = await supabase.auth.getUser();
+    if (userError || !user) {
+      throw new Error('User not authenticated');
+    }
+
+    const userId = user.id; // Get the user ID
+    const filePath = `${userId}/${transactionId}.pdf`; // Path in the bucket: userId/transactionId.pdf
+
+    // Delete the bill from the 'bills' bucket in Supabase Storage
+    const { error: deleteError } = await supabase.storage
+      .from('bills')
+      .remove([filePath]);
+
+    if (deleteError) {
+      console.error('Error deleting bill from storage:', deleteError);
+      throw deleteError;
+    }
+
+    console.log(`Bill deleted successfully from path: ${filePath}`);
+
+    // Update the transaction record in the database to set the bill to null
     const { error } = await supabase
       .from('transactions')
-      .update({ bill: null })
+      .update({ bill: false })
       .eq('id', transactionId);
 
-    if (error) throw error;
+    if (error) {
+      console.error('Error updating transaction record:', error);
+      throw error;
+    }
   }
 };

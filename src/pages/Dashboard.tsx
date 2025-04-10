@@ -84,32 +84,49 @@ export default function Dashboard() {
   };
 
   const handleDownloadBills = async () => {
-    // try {
-    //   const JSZip = (await import('jszip')).default;
-    //   const zip = new JSZip();
-    //   const billPromises = transactions
-    //     .filter((t) => t.bill)
-    //     .map(async (transaction) => {
-    //       const fileName = `bill_${transaction.id}_${format(
-    //         new Date(transaction.date),
-    //         'yyyy-MM-dd'
-    //       )}.pdf`;
-    //       zip.file(fileName, transaction.bill);
-    //     });
-    //   await Promise.all(billPromises);
-    //   const content = await zip.generateAsync({ type: 'blob' });
-    //   const url = URL.createObjectURL(content);
-    //   const link = document.createElement('a');
-    //   link.href = url;
-    //   link.download = 'bills.zip';
-    //   document.body.appendChild(link);
-    //   link.click();
-    //   document.body.removeChild(link);
-    //   URL.revokeObjectURL(url);
-    // } catch (err) {
-    //   setError('Failed to download bills');
-    //   console.error(err);
-    // }
+    console.log('Downloading bills...');
+    setError('');
+    try {
+      const JSZip = (await import('jszip')).default;
+      const zip = new JSZip();
+      const currency = 'EUR'; // Assuming all transactions are in EUR
+      // Process each transaction with a bill
+      const billPromises = transactions
+        .filter((t) => t.bill)
+        .map(async (transaction) => {
+          const fileName = `${format(
+            new Date(transaction.date),
+            'yyyy-MM-dd'
+          )}-${transaction.description.substring(0,10)}-${currency} ${transaction.amount}-${transaction.id}.pdf`;
+
+          const billData = await transactionService.fetchBill(transaction.id);
+          if (!billData) {
+            throw new Error(`Failed to fetch bill for transaction ${transaction.id}`);
+          }
+
+          zip.file(fileName, billData, { binary: true }); // Add binary data to the ZIP
+        });
+
+      await Promise.all(billPromises);
+
+      // Generate the ZIP file
+      const content = await zip.generateAsync({ type: 'blob' });
+      const url = URL.createObjectURL(content);
+
+      console.log('URL created: ', url);
+
+      // Trigger download
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = 'bills.zip';
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      setError('Failed to download bills');
+      console.error(err);
+    }
   };
 
   const handleLogout = async () => {
@@ -155,7 +172,7 @@ export default function Dashboard() {
             </Button>
           </div>
 
-          <Button variant="secondary" className="flex items-center gap-2">
+          <Button variant="secondary" className="flex items-center gap-2" onClick={handleDownloadBills}>
             <Download className="w-4 h-4" />
             Download Bills
           </Button>
@@ -234,7 +251,7 @@ export default function Dashboard() {
                           />
                           <Button
                             variant="ghost"
-                            disabled={uploadingBill === transaction.id}
+                            disabled={uploadingBill === transaction .id}
                             className="flex items-center gap-2"
                           >
                             <Receipt className="w-4 h-4" />
