@@ -16,7 +16,8 @@ export const transactionService = {
     const { data, error } = await supabase
       .from('transactions')
       .select('*')
-      .order('date', { ascending: true });
+      .order('date', { ascending: true })
+      .order('amount', { ascending: false });
 
     if (error) throw error;
     return data;

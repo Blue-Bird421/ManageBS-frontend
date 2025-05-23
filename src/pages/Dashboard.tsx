@@ -16,6 +16,8 @@ export default function Dashboard() {
   const [dateFilter, setDateFilter] = useState({ start: '', end: '' });
   const [merchantFilter, setMerchantFilter] = useState('');
   const [uploadingBill, setUploadingBill] = useState<string | null>(null);
+  const [currency, setCurrency] = useState('EUR'); // Assuming all transactions are in EUR
+
 
   useEffect(() => {
     fetchTransactions();
@@ -24,7 +26,15 @@ export default function Dashboard() {
   const fetchTransactions = async () => {
     try {
       const data = await transactionService.fetchTransactions();
-      setTransactions(data);
+      setTransactions(data.filter((transaction: Transaction) => {
+        const transactionDate = new Date(transaction.date);
+        const startDate = dateFilter.start ? new Date(dateFilter.start) : null;
+        const endDate = dateFilter.end ? new Date(dateFilter.end) : null;
+        const isWithinDateRange = (!startDate || transactionDate >= startDate) && (!endDate || transactionDate <= endDate);
+        const matchesMerchant = transaction.description.toLowerCase().includes(merchantFilter.toLowerCase());
+        return isWithinDateRange && matchesMerchant;
+      }));
+      setLoading(false);
     } catch (err) {
       setError('Failed to fetch transactions');
       console.error(err);
@@ -62,6 +72,7 @@ export default function Dashboard() {
           transactionId,
           reader.result as ArrayBuffer
         );
+        setUploadingBill(null);
         await fetchTransactions();
       };
       reader.readAsArrayBuffer(file);
@@ -69,7 +80,7 @@ export default function Dashboard() {
       setError('Failed to upload bill');
       console.error(err);
     } finally {
-      setUploadingBill(null);
+      // setUploadingBill(null);
     }
   };
 
@@ -89,7 +100,7 @@ export default function Dashboard() {
     try {
       const JSZip = (await import('jszip')).default;
       const zip = new JSZip();
-      const currency = 'EUR'; // Assuming all transactions are in EUR
+      // const currency = 'EUR'; // Assuming all transactions are in EUR
       // Process each transaction with a bill
       const billPromises = transactions
         .filter((t) => t.bill)
@@ -214,7 +225,7 @@ export default function Dashboard() {
                   <th className="h-10 px-4 text-left align-middle font-medium text-muted-foreground">Date</th>
                   <th className="h-10 px-4 text-left align-middle font-medium text-muted-foreground">Description</th>
                   <th className="h-10 px-4 text-left align-middle font-medium text-muted-foreground">Amount</th>
-                  <th className="h-10 px-4 text-left align-middle font-medium text-muted-foreground">Merchant</th>
+                  {/* <th className="h-10 px-4 text-left align-middle font-medium text-muted-foreground">Merchant</th> */}
                   <th className="h-10 px-4 text-left align-middle font-medium text-muted-foreground">Bill</th>
                 </tr>
               </thead>
@@ -226,7 +237,7 @@ export default function Dashboard() {
                     </td>
                     <td className="p-4 align-middle">{transaction.description}</td>
                     <td className="p-4 align-middle">{transaction.amount.toFixed(2)}</td>
-                    <td className="p-4 align-middle">{transaction.merchant_name}</td>
+                    {/* <td className="p-4 align-middle">{transaction.merchant_name}</td> */}
                     <td className="p-4 align-middle">
                       {transaction.bill ? (
                         <div className="flex items-center gap-2">
