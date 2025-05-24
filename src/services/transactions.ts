@@ -45,11 +45,15 @@ export const transactionService = {
     }
 
     const statementData = await response.json();
+    const filteredData = statementData.filter(
+      (item: { date: string | null | undefined }) => item.date != null
+    );
+    console.log('Filtered data:', filteredData);
 
     const { error } = await supabase
       .from('transactions')
       .insert(
-        statementData.map((item: { date: string; description: string; amount: string }) => {
+        filteredData.map((item: { date: string; description: string; amount: string }) => {
           const numericAmount = parseFloat(item.amount.replace('.', ',').replace(',', '.'));
           return {
             date: item.date,
