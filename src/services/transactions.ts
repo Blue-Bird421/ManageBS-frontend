@@ -70,23 +70,31 @@ export const transactionService = {
     return statementData;
   },
 
-  async uploadBill(transactionId: string, bill: ArrayBuffer) {
+  async uploadBill(transactionId: string, bill: ArrayBuffer, fileType: string = 'application/pdf') {
     // Retrieve the user ID from Supabase
-    const { data: {user}, error: userError } = await supabase.auth.getUser();
+    const { data: { user }, error: userError } = await supabase.auth.getUser();
     if (userError || !user) {
       throw new Error('User not authenticated');
     }
 
-    const userId = user.id; // Get the user ID
-    const fileName = `${transactionId}.pdf`; // File name as transactionId with .pdf extension
-    const filePath = `${userId}/${fileName}`; // Path in the bucket: userId/transactionId.pdf
+    const userId = user.id;
+    // Determine file extension based on fileType
+    let extension = 'pdf';
+    if (fileType.startsWith('image/')) {
+      extension = fileType.split('/')[1];
+    }
+    const fileName = `${transactionId}.${extension}`;
+    const filePath = `${userId}/${fileName}`;
+
+    // Convert ArrayBuffer to Blob for upload
+    const blob = new Blob([bill], { type: fileType });
 
     // Upload the bill to the 'bills' bucket in Supabase Storage
     const { error: uploadError } = await supabase.storage
       .from('bills')
-      .upload(filePath, bill, {
-        contentType: 'application/pdf', // Specify the content type as PDF
-        upsert: true, // Overwrite if the file already exists
+      .upload(filePath, blob, {
+        contentType: fileType,
+        upsert: true,
       });
 
     if (uploadError) {
@@ -94,7 +102,7 @@ export const transactionService = {
       throw uploadError;
     }
 
-    // Update the transaction record in the database to set the bill to null
+    // Update the transaction record in the database to set the bill to true
     const { error } = await supabase
       .from('transactions')
       .update({ bill: true })
@@ -108,7 +116,7 @@ export const transactionService = {
     console.log(`Bill uploaded successfully to path: ${filePath}`);
   },
 
-  async fetchBill(transactionId: string): Promise<any> {
+  async fetchBill(fileName: string): Promise<any> {
     const { data: { user }, error: userError } = await supabase.auth.getUser();
     if (userError || !user) {
       throw new Error('User not authenticated');
@@ -118,7 +126,7 @@ export const transactionService = {
     const { data, error } = await supabase
       .storage
       .from('bills')
-      .download(`${user.id}/${transactionId}.pdf`);
+      .download(`${user.id}/${fileName}`);
     if (error) {
       console.error('Error downloading bill:', error);
       throw error;

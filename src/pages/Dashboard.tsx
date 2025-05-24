@@ -6,6 +6,8 @@ import { transactionService, Transaction } from '../services/transactions';
 import { authService } from '../services/auth';
 import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
+import { supabase } from '../config/supabase'; // Assuming you have a supabase config file
+import { file } from 'jszip';
 
 export default function Dashboard() {
   const navigate = useNavigate();
@@ -70,7 +72,8 @@ export default function Dashboard() {
       reader.onload = async () => {
         await transactionService.uploadBill(
           transactionId,
-          reader.result as ArrayBuffer
+          reader.result as ArrayBuffer,
+          file.type 
         );
         setUploadingBill(null);
         await fetchTransactions();
@@ -102,19 +105,42 @@ export default function Dashboard() {
       const zip = new JSZip();
       // const currency = 'EUR'; // Assuming all transactions are in EUR
       // Process each transaction with a bill
+      const { data: { user }, error: userError } = await supabase.auth.getUser();
+      if (userError || !user) {
+        throw new Error('User not authenticated');
+      }
+
       const billPromises = transactions
         .filter((t) => t.bill)
         .map(async (transaction) => {
-          const fileName = `${format(
-            new Date(transaction.date),
-            'yyyy-MM-dd'
-          )}-${transaction.description.substring(0,10)}-${currency} ${transaction.amount}-${transaction.id}.pdf`;
 
-          const billData = await transactionService.fetchBill(transaction.id);
+          const { data: billName, error: billError } = await supabase
+            .storage
+            .from('bills')
+            .list(`${user.id}`, { search:  `${transaction.id}` });
+          if (billError) {
+            console.error('Error listing bills:', billError);
+            throw billError;
+          } 
+
+          const fileNameSearch = billName[0]?.name;
+          if (!fileNameSearch) {
+            throw new Error('Bill not found');
+          }
+
+          const billData = await transactionService.fetchBill(fileNameSearch);
           if (!billData) {
             throw new Error(`Failed to fetch bill for transaction ${transaction.id}`);
           }
+          console.log(billData);
 
+          const extension = fileNameSearch.split('.').pop(); 
+          const fileName = `${format(
+            new Date(transaction.date),
+            'yyyy-MM-dd'
+          )}-${transaction.description.substring(0,10)}-${currency} ${transaction.amount}-${transaction.id}.${extension}`;
+
+          
           zip.file(fileName, billData, { binary: true }); // Add binary data to the ZIP
         });
 
@@ -254,19 +280,19 @@ export default function Dashboard() {
                       ) : (
                         <div className="relative">
                           <input
-                            type="file"
-                            accept=".pdf"
-                            onChange={(e) => handleBillUpload(e, transaction.id)}
-                            className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
-                            disabled={uploadingBill === transaction.id}
+                          type="file"
+                          accept=".pdf,image/*"
+                          onChange={(e) => handleBillUpload(e, transaction.id)}
+                          className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+                          disabled={uploadingBill === transaction.id}
                           />
                           <Button
-                            variant="ghost"
-                            disabled={uploadingBill === transaction .id}
-                            className="flex items-center gap-2"
+                          variant="ghost"
+                          disabled={uploadingBill === transaction.id}
+                          className="flex items-center gap-2"
                           >
-                            <Receipt className="w-4 h-4" />
-                            {uploadingBill === transaction.id ? 'Uploading...' : 'Upload Bill'}
+                          <Receipt className="w-4 h-4" />
+                          {uploadingBill === transaction.id ? 'Uploading...' : 'Upload Bill'}
                           </Button>
                         </div>
                       )}
