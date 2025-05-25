@@ -19,6 +19,7 @@ import { authService } from '../services/auth';
 import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
 import { Checkbox } from "../components/ui/checkbox";
+import { Combobox } from "../components/ui/combobox";
 import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
@@ -34,6 +35,7 @@ import {
   TableRow,
 } from "../components/ui/table";
 import { supabase } from '../config/supabase';
+import currencyCodes from '../lib/currencycode.json';
 
 export default function Dashboard() {
   const navigate = useNavigate();
@@ -49,6 +51,11 @@ export default function Dashboard() {
   const [rowSelection, setRowSelection] = React.useState({});
   const [currency, setCurrency] = useState('EUR');
   const [deletesuccess, setDeleteSuccess] = useState('');
+
+  const currencyOptions = Object.entries(currencyCodes).map(([code, name]) => ({
+    value: code,
+    label: `${code}`,
+  }));
 
   const columns: ColumnDef<Transaction>[] = [
     {
@@ -289,7 +296,6 @@ export default function Dashboard() {
       setRowSelection({});
       setDeleteSuccess('Selected transactions deleted successfully!');
       setTimeout(() => setDeleteSuccess(''), 3000);
-      // await fetchTransactions();
       
     } catch (err) {
       setError('Failed to delete selected transactions');
@@ -384,21 +390,13 @@ export default function Dashboard() {
               Delete Selected
             </Button>
           )}
-          <div className="ml-auto flex items-center">
-            <label htmlFor="currency-select" className="mr-2 font-medium">
-              Currency:
-            </label>
-            <select
-              id="currency-select"
+          <div className="ml-auto flex items-center gap-2">
+            <span className="text-sm font-medium">Currency:</span>
+            <Combobox
               value={currency}
-              onChange={e => setCurrency(e.target.value)}
-              className="border rounded px-2 py-1 bg-background"
-            >
-              <option value="EUR">EUR</option>
-              <option value="USD">USD</option>
-              <option value="GBP">GBP</option>
-              <option value="INR">INR</option>
-            </select>
+              onChange={setCurrency}
+              options={currencyOptions}
+            />
           </div>
         </div>
 
