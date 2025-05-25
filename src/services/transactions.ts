@@ -179,5 +179,15 @@ export const transactionService = {
       console.error('Error updating transaction record:', error);
       throw error;
     }
+  },
+
+  async deleteTransaction(transactionId: string): Promise<void> {
+    const { error } = await supabase
+      .from('transactions')
+      .delete()
+      .eq('id', transactionId);
+
+    if (error) throw error;
   }
+
 };

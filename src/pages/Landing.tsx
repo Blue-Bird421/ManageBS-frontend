@@ -8,7 +8,7 @@ export default function Landing() {
     <div className="flex flex-col min-h-screen">
       <header className="border-b">
         <nav className="container mx-auto px-4 h-16 flex items-center justify-between">
-          <div className="text-2xl font-bold">Bank Statement Manager</div>
+          <div className="text-2xl font-bold">ManageBS</div>
           <div className="flex items-center gap-4">
             <Link to="/login">
               <Button variant="ghost">Login</Button>

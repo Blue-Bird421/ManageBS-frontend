@@ -1,13 +1,39 @@
 import React, { useState, useEffect } from 'react';
 import { format } from 'date-fns';
-import { Upload, Download, Trash2, Receipt, LogOut } from 'lucide-react';
+import {
+  ColumnDef,
+  ColumnFiltersState,
+  SortingState,
+  VisibilityState,
+  flexRender,
+  getCoreRowModel,
+  getFilteredRowModel,
+  getPaginationRowModel,
+  getSortedRowModel,
+  useReactTable,
+} from "@tanstack/react-table";
+import { Upload, Download, LogOut, ArrowUpDown, ChevronDown, Receipt, Trash2 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { transactionService, Transaction } from '../services/transactions';
 import { authService } from '../services/auth';
 import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
-import { supabase } from '../config/supabase'; // Assuming you have a supabase config file
-import { file } from 'jszip';
+import { Checkbox } from "../components/ui/checkbox";
+import {
+  DropdownMenu,
+  DropdownMenuCheckboxItem,
+  DropdownMenuContent,
+  DropdownMenuTrigger,
+} from "../components/ui/dropdown-menu";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "../components/ui/table";
+import { supabase } from '../config/supabase';
 
 export default function Dashboard() {
   const navigate = useNavigate();
@@ -16,26 +42,125 @@ export default function Dashboard() {
   const [error, setError] = useState('');
   const [uploadingStatement, setUploadingStatement] = useState(false);
   const [dateFilter, setDateFilter] = useState({ start: '', end: '' });
-  const [merchantFilter, setMerchantFilter] = useState('');
   const [uploadingBill, setUploadingBill] = useState<string | null>(null);
-  const [currency, setCurrency] = useState('EUR'); // Assuming all transactions are in EUR
+  const [sorting, setSorting] = React.useState<SortingState>([]);
+  const [columnFilters, setColumnFilters] = React.useState<ColumnFiltersState>([]);
+  const [columnVisibility, setColumnVisibility] = React.useState<VisibilityState>({});
+  const [rowSelection, setRowSelection] = React.useState({});
+  const [currency, setCurrency] = useState('EUR');
+  const [deletesuccess, setDeleteSuccess] = useState('');
 
+  const columns: ColumnDef<Transaction>[] = [
+    {
+      id: "select",
+      header: ({ table }) => (
+        <Checkbox
+          checked={
+            table.getIsAllPageRowsSelected() ||
+            (table.getIsSomePageRowsSelected() && "indeterminate")
+          }
+          onCheckedChange={(value) => table.toggleAllPageRowsSelected(!!value)}
+          aria-label="Select all"
+        />
+      ),
+      cell: ({ row }) => (
+        <Checkbox
+          checked={row.getIsSelected()}
+          onCheckedChange={(value) => row.toggleSelected(!!value)}
+          aria-label="Select row"
+        />
+      ),
+      enableSorting: false,
+      enableHiding: false,
+    },
+    {
+      accessorKey: "date",
+      header: ({ column }) => {
+        return (
+          <Button
+            variant="ghost"
+            onClick={() => column.toggleSorting(column.getIsSorted() === "asc")}
+          >
+            Date
+            <ArrowUpDown className="ml-2 h-4 w-4" />
+          </Button>
+        );
+      },
+      cell: ({ row }) => format(new Date(row.getValue("date")), 'MMM d, yyyy'),
+    },
+    {
+      accessorKey: "description",
+      header: "Description",
+      cell: ({ row }) => <div>{row.getValue("description")}</div>,
+    },
+    {
+      accessorKey: "amount",
+      header: () => <div className="text-right">Amount</div>,
+      cell: ({ row }) => {
+        const amount = parseFloat(row.getValue("amount"));
+        return <div className="text-right font-medium">{amount.toFixed(2)} {currency}</div>;
+      },
+    },
+    {
+      id: "bill",
+      header: "Bill",
+      cell: ({ row }) => {
+        const transaction = row.original;
+        return (
+          <div className="flex items-center justify-center">
+            {transaction.bill ? (
+              <div className="flex items-center gap-2">
+                <span className="text-green-600">Uploaded</span>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  onClick={() => handleDeleteBill(transaction.id)}
+                  className="text-destructive hover:text-destructive/90"
+                >
+                  <Trash2 className="w-4 h-4" />
+                </Button>
+              </div>
+            ) : (
+              <div className="relative">
+                <input
+                  type="file"
+                  accept=".pdf,image/*"
+                  onChange={(e) => handleBillUpload(e, transaction.id)}
+                  className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+                  disabled={uploadingBill === transaction.id}
+                />
+                <Button
+                  variant="ghost"
+                  disabled={uploadingBill === transaction.id}
+                  className="flex items-center gap-2"
+                >
+                  <Receipt className="w-4 h-4" />
+                  {uploadingBill === transaction.id ? 'Uploading...' : 'Upload'}
+                </Button>
+              </div>
+            )}
+          </div>
+        );
+      },
+    },
+  ];
 
   useEffect(() => {
     fetchTransactions();
-  }, [dateFilter, merchantFilter]);
+  }, [dateFilter, deletesuccess]);
 
   const fetchTransactions = async () => {
     try {
       const data = await transactionService.fetchTransactions();
-      setTransactions(data.filter((transaction: Transaction) => {
+      const filteredData = data.filter((transaction: Transaction) => {
         const transactionDate = new Date(transaction.date);
         const startDate = dateFilter.start ? new Date(dateFilter.start) : null;
         const endDate = dateFilter.end ? new Date(dateFilter.end) : null;
-        const isWithinDateRange = (!startDate || transactionDate >= startDate) && (!endDate || transactionDate <= endDate);
-        const matchesMerchant = transaction.description.toLowerCase().includes(merchantFilter.toLowerCase());
-        return isWithinDateRange && matchesMerchant;
-      }));
+        
+        return (!startDate || transactionDate >= startDate) && 
+               (!endDate || transactionDate <= endDate);
+      });
+      setTransactions(filteredData);
       setLoading(false);
     } catch (err) {
       setError('Failed to fetch transactions');
@@ -82,8 +207,6 @@ export default function Dashboard() {
     } catch (err) {
       setError('Failed to upload bill');
       console.error(err);
-    } finally {
-      // setUploadingBill(null);
     }
   };
 
@@ -98,13 +221,10 @@ export default function Dashboard() {
   };
 
   const handleDownloadBills = async () => {
-    console.log('Downloading bills...');
     setError('');
     try {
       const JSZip = (await import('jszip')).default;
       const zip = new JSZip();
-      // const currency = 'EUR'; // Assuming all transactions are in EUR
-      // Process each transaction with a bill
       const { data: { user }, error: userError } = await supabase.auth.getUser();
       if (userError || !user) {
         throw new Error('User not authenticated');
@@ -113,11 +233,10 @@ export default function Dashboard() {
       const billPromises = transactions
         .filter((t) => t.bill)
         .map(async (transaction) => {
-
           const { data: billName, error: billError } = await supabase
             .storage
             .from('bills')
-            .list(`${user.id}`, { search:  `${transaction.id}` });
+            .list(`${user.id}`, { search: `${transaction.id}` });
           if (billError) {
             console.error('Error listing bills:', billError);
             throw billError;
@@ -132,27 +251,16 @@ export default function Dashboard() {
           if (!billData) {
             throw new Error(`Failed to fetch bill for transaction ${transaction.id}`);
           }
-          console.log(billData);
 
           const extension = fileNameSearch.split('.').pop(); 
-          const fileName = `${format(
-            new Date(transaction.date),
-            'yyyy-MM-dd'
-          )}-${transaction.description.substring(0,10)}-${currency} ${transaction.amount}-${transaction.id}.${extension}`;
-
+          const fileName = `${format(new Date(transaction.date), 'yyyy-MM-dd')}-${transaction.description.substring(0,10)}-${currency} ${transaction.amount}-${transaction.id}.${extension}`;
           
-          zip.file(fileName, billData, { binary: true }); // Add binary data to the ZIP
+          zip.file(fileName, billData, { binary: true });
         });
 
       await Promise.all(billPromises);
-
-      // Generate the ZIP file
       const content = await zip.generateAsync({ type: 'blob' });
       const url = URL.createObjectURL(content);
-
-      console.log('URL created: ', url);
-
-      // Trigger download
       const link = document.createElement('a');
       link.href = url;
       link.download = 'bills.zip';
@@ -166,16 +274,58 @@ export default function Dashboard() {
     }
   };
 
+  const handleDeleteSelected = async () => {
+    const selectedRows = table.getFilteredSelectedRowModel().rows;
+    try {
+      await Promise.all(
+        selectedRows.map(async row =>{ 
+          if(row.original.bill)
+            transactionService.deleteBill(row.original.id) ;
+          transactionService.deleteTransaction(row.original.id)
+          await fetchTransactions();
+
+        })
+      )
+      setRowSelection({});
+      setDeleteSuccess('Selected transactions deleted successfully!');
+      setTimeout(() => setDeleteSuccess(''), 3000);
+      // await fetchTransactions();
+      
+    } catch (err) {
+      setError('Failed to delete selected transactions');
+      console.error(err);
+    } 
+  };
+
   const handleLogout = async () => {
     await authService.logout();
     navigate('/');
   };
 
+  const table = useReactTable({
+    data: transactions,
+    columns,
+    onSortingChange: setSorting,
+    onColumnFiltersChange: setColumnFilters,
+    getCoreRowModel: getCoreRowModel(),
+    getPaginationRowModel: getPaginationRowModel(),
+    getSortedRowModel: getSortedRowModel(),
+    getFilteredRowModel: getFilteredRowModel(),
+    onColumnVisibilityChange: setColumnVisibility,
+    onRowSelectionChange: setRowSelection,
+    state: {
+      sorting,
+      columnFilters,
+      columnVisibility,
+      rowSelection,
+    },
+  });
+
   return (
     <div className="min-h-screen bg-background">
       <header className="border-b">
         <div className="container mx-auto px-4 h-16 flex items-center justify-between">
-          <h1 className="text-2xl font-bold">Bank Statement Manager</h1>
+          <h1 className="text-2xl font-bold">ManageBS</h1>
           <Button
             variant="ghost"
             onClick={handleLogout}
@@ -194,7 +344,13 @@ export default function Dashboard() {
           </div>
         )}
 
-        <div className="mb-8 flex flex-col sm:flex-row gap-4">
+        {deletesuccess && (
+          <div className="mb-4 bg-green-100 text-green-800 p-4 rounded-lg">
+            {deletesuccess}
+          </div>
+        )}
+
+        <div className="mb-8 flex gap-4">
           <div className="relative">
             <input
               type="file"
@@ -209,98 +365,164 @@ export default function Dashboard() {
             </Button>
           </div>
 
-          <Button variant="secondary" className="flex items-center gap-2" onClick={handleDownloadBills}>
+          <Button 
+            variant="secondary" 
+            className="flex items-center gap-2" 
+            onClick={handleDownloadBills}
+          >
             <Download className="w-4 h-4" />
             Download Bills
           </Button>
+
+          {table.getFilteredSelectedRowModel().rows.length > 0 && (
+            <Button
+              variant="destructive"
+              className="flex items-center gap-2"
+              onClick={handleDeleteSelected}
+            >
+              <Trash2 className="w-4 h-4" />
+              Delete Selected
+            </Button>
+          )}
+          <div className="ml-auto flex items-center">
+            <label htmlFor="currency-select" className="mr-2 font-medium">
+              Currency:
+            </label>
+            <select
+              id="currency-select"
+              value={currency}
+              onChange={e => setCurrency(e.target.value)}
+              className="border rounded px-2 py-1 bg-background"
+            >
+              <option value="EUR">EUR</option>
+              <option value="USD">USD</option>
+              <option value="GBP">GBP</option>
+              <option value="INR">INR</option>
+            </select>
+          </div>
         </div>
 
-        <div className="mb-6 grid grid-cols-1 sm:grid-cols-3 gap-4">
-          <div className="space-y-2">
-            <label className="text-sm font-medium">Start Date</label>
+        <div className="flex items-center gap-4 mb-6">
+          <div className="flex items-center gap-2">
             <Input
               type="date"
               value={dateFilter.start}
               onChange={(e) => setDateFilter(prev => ({ ...prev, start: e.target.value }))}
+              className="w-40"
             />
-          </div>
-          <div className="space-y-2">
-            <label className="text-sm font-medium">End Date</label>
+            <span>to</span>
             <Input
               type="date"
               value={dateFilter.end}
               onChange={(e) => setDateFilter(prev => ({ ...prev, end: e.target.value }))}
+              className="w-40"
             />
           </div>
-          <div className="space-y-2">
-            <label className="text-sm font-medium">Merchant Name</label>
-            <Input
-              type="text"
-              value={merchantFilter}
-              onChange={(e) => setMerchantFilter(e.target.value)}
-              placeholder="Search merchants..."
-            />
-          </div>
+
+          <Input
+            placeholder="Search transactions..."
+            value={(table.getColumn("description")?.getFilterValue() as string) ?? ""}
+            onChange={(event) =>
+              table.getColumn("description")?.setFilterValue(event.target.value)
+            }
+            className="max-w-sm"
+          />
+
+          {/* <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="outline" className="ml-auto">
+                Columns <ChevronDown className="ml-2 h-4 w-4" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              {table
+                .getAllColumns()
+                .filter((column) => column.getCanHide())
+                .map((column) => {
+                  return (
+                    <DropdownMenuCheckboxItem
+                      key={column.id}
+                      className="capitalize"
+                      checked={column.getIsVisible()}
+                      onCheckedChange={(value) =>
+                        column.toggleVisibility(!!value)
+                      }
+                    >
+                      {column.id}
+                    </DropdownMenuCheckboxItem>
+                  );
+                })}
+            </DropdownMenuContent>
+          </DropdownMenu> */}
         </div>
 
-        <div className="rounded-lg border bg-card">
-          <div className="overflow-x-auto">
-            <table className="w-full">
-              <thead>
-                <tr className="border-b transition-colors hover:bg-muted/50">
-                  <th className="h-10 px-4 text-left align-middle font-medium text-muted-foreground">Date</th>
-                  <th className="h-10 px-4 text-left align-middle font-medium text-muted-foreground">Description</th>
-                  <th className="h-10 px-4 text-left align-middle font-medium text-muted-foreground">Amount</th>
-                  {/* <th className="h-10 px-4 text-left align-middle font-medium text-muted-foreground">Merchant</th> */}
-                  <th className="h-10 px-4 text-left align-middle font-medium text-muted-foreground">Bill</th>
-                </tr>
-              </thead>
-              <tbody>
-                {transactions.map((transaction) => (
-                  <tr key={transaction.id} className="border-b transition-colors hover:bg-muted/50">
-                    <td className="p-4 align-middle">
-                      {format(new Date(transaction.date), 'MMM d, yyyy')}
-                    </td>
-                    <td className="p-4 align-middle">{transaction.description}</td>
-                    <td className="p-4 align-middle">{transaction.amount.toFixed(2)}</td>
-                    {/* <td className="p-4 align-middle">{transaction.merchant_name}</td> */}
-                    <td className="p-4 align-middle">
-                      {transaction.bill ? (
-                        <div className="flex items-center gap-2">
-                          <span className="text-green-600">Uploaded</span>
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            onClick={() => handleDeleteBill(transaction.id)}
-                            className="text-destructive hover:text-destructive/90"
-                          >
-                            <Trash2 className="w-4 h-4" />
-                          </Button>
-                        </div>
-                      ) : (
-                        <div className="relative">
-                          <input
-                          type="file"
-                          accept=".pdf,image/*"
-                          onChange={(e) => handleBillUpload(e, transaction.id)}
-                          className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
-                          disabled={uploadingBill === transaction.id}
-                          />
-                          <Button
-                          variant="ghost"
-                          disabled={uploadingBill === transaction.id}
-                          className="flex items-center gap-2"
-                          >
-                          <Receipt className="w-4 h-4" />
-                          {uploadingBill === transaction.id ? 'Uploading...' : 'Upload Bill'}
-                          </Button>
-                        </div>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+        <div className="rounded-md border">
+          <Table>
+            <TableHeader>
+              {table.getHeaderGroups().map((headerGroup) => (
+                <TableRow key={headerGroup.id}>
+                  {headerGroup.headers.map((header) => (
+                    <TableHead key={header.id}>
+                      {header.isPlaceholder
+                        ? null
+                        : flexRender(
+                            header.column.columnDef.header,
+                            header.getContext()
+                          )}
+                    </TableHead>
+                  ))}
+                </TableRow>
+              ))}
+            </TableHeader>
+            <TableBody>
+              {table.getRowModel().rows?.length ? (
+                table.getRowModel().rows.map((row) => (
+                  <TableRow
+                    key={row.id}
+                    data-state={row.getIsSelected() && "selected"}
+                  >
+                    {row.getVisibleCells().map((cell) => (
+                      <TableCell key={cell.id}>
+                        {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                      </TableCell>
+                    ))}
+                  </TableRow>
+                ))
+              ) : (
+                <TableRow>
+                  <TableCell
+                    colSpan={columns.length}
+                    className="h-24 text-center"
+                  >
+                    No results.
+                  </TableCell>
+                </TableRow>
+              )}
+            </TableBody>
+          </Table>
+        </div>
+        <div className="flex items-center justify-between space-x-2 py-4">
+          <div className="flex-1 text-sm text-muted-foreground">
+            {table.getFilteredSelectedRowModel().rows.length} of{" "}
+            {table.getFilteredRowModel().rows.length} row(s) selected.
+          </div>
+          <div className="space-x-2">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => table.previousPage()}
+              disabled={!table.getCanPreviousPage()}
+            >
+              Previous
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => table.nextPage()}
+              disabled={!table.getCanNextPage()}
+            >
+              Next
+            </Button>
           </div>
         </div>
       </main>
