@@ -1,24 +1,13 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
+import Header from "../components/Header";
 import { Button } from '../components/ui/button';
 import { Receipt, Clock, Upload, Download } from 'lucide-react';
 
 export default function Landing() {
   return (
     <div className="flex flex-col min-h-screen">
-      <header className="border-b">
-        <nav className="container mx-auto px-4 h-16 flex items-center justify-between">
-          <div className="text-2xl font-bold">ManageBS</div>
-          <div className="flex items-center gap-4">
-            <Link to="/login">
-              <Button variant="ghost">Login</Button>
-            </Link>
-            <Link to="/register">
-              <Button>Open an account</Button>
-            </Link>
-          </div>
-        </nav>
-      </header>
+      <Header />
 
       <main>
         {/* Hero Section */}
@@ -89,8 +78,8 @@ export default function Landing() {
             <p className="text-xl text-gray-600">
               Join thousands of users who have simplified their statement management.
             </p>
-            <Link to="/register">
-              <Button size="lg">Create your account</Button>
+            <Link to="/register" >
+              <Button size="lg" className="mx-8 my-4">Create your account</Button>
             </Link>
           </div>
         </section>

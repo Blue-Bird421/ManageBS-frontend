@@ -11,11 +11,13 @@ import {
   getPaginationRowModel,
   getSortedRowModel,
   useReactTable,
+  PaginationState,
 } from "@tanstack/react-table";
 import { Upload, Download, LogOut, ArrowUpDown, ChevronDown, Receipt, Trash2 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { transactionService, Transaction } from '../services/transactions';
 import { authService } from '../services/auth';
+import Header from "../components/Header";
 import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
 import { Checkbox } from "../components/ui/checkbox";
@@ -34,6 +36,15 @@ import {
   TableHeader,
   TableRow,
 } from "../components/ui/table";
+import {
+  Pagination,
+  PaginationContent,
+  PaginationEllipsis,
+  PaginationItem,
+  PaginationLink,
+  PaginationNext,
+  PaginationPrevious,
+} from "../components/ui/pagination";
 import { supabase } from '../config/supabase';
 import currencyCodes from '../lib/currencycode.json';
 
@@ -51,6 +62,9 @@ export default function Dashboard() {
   const [rowSelection, setRowSelection] = React.useState({});
   const [currency, setCurrency] = useState('EUR');
   const [deletesuccess, setDeleteSuccess] = useState('');
+
+  const [{ pageIndex, pageSize }, setPagination] = React.useState<PaginationState>({ pageIndex: 0, pageSize: 20, })
+  const pagination = React.useMemo( () => ({ pageIndex, pageSize, }), [pageIndex, pageSize] )
 
   const currencyOptions = Object.entries(currencyCodes).map(([code, name]) => ({
     value: code,
@@ -189,6 +203,7 @@ export default function Dashboard() {
       setError('Failed to upload statement');
     } finally {
       setUploadingStatement(false);
+      (event.target as HTMLInputElement).value = '';
     }
   };
 
@@ -319,29 +334,48 @@ export default function Dashboard() {
     getFilteredRowModel: getFilteredRowModel(),
     onColumnVisibilityChange: setColumnVisibility,
     onRowSelectionChange: setRowSelection,
+    onPaginationChange: setPagination,
     state: {
       sorting,
       columnFilters,
       columnVisibility,
       rowSelection,
+      pagination
     },
   });
 
+  const totalPages = table.getPageCount();
+  const currentPage = table.getState().pagination.pageIndex + 1;
+
+  const getPageNumbers = () => {
+    const pages: (number|null)[] = [];
+    if (totalPages <= 7) {
+      for (let i = 1; i <= totalPages; i++) {
+        pages.push(i);
+      }
+    } else {
+      pages.push(1);
+      
+      if (currentPage >= 4) {
+        pages.push(null);
+      }
+      
+      for (let i = Math.max(2, currentPage - 1); i <= Math.min(totalPages - 1, currentPage + 1); i++) {
+        pages.push(i);
+      }
+      
+      if (currentPage <= totalPages - 3) {
+        pages.push(null);
+      }
+      
+      pages.push(totalPages);
+    }
+    return pages;
+  };
+
   return (
     <div className="min-h-screen bg-background">
-      <header className="border-b">
-        <div className="container mx-auto px-4 h-16 flex items-center justify-between">
-          <h1 className="text-2xl font-bold">ManageBS</h1>
-          <Button
-            variant="ghost"
-            onClick={handleLogout}
-            className="flex items-center gap-2"
-          >
-            <LogOut className="w-4 h-4" />
-            Logout
-          </Button>
-        </div>
-      </header>
+      <Header />
 
       <main className="container mx-auto px-4 py-8">
         {error && (
@@ -502,26 +536,40 @@ export default function Dashboard() {
         <div className="flex items-center justify-between space-x-2 py-4">
           <div className="flex-1 text-sm text-muted-foreground">
             {table.getFilteredSelectedRowModel().rows.length} of{" "}
-            {table.getFilteredRowModel().rows.length} row(s) selected.
+            {table.getFilteredRowModel().rows.length} transaction(s) selected.
           </div>
-          <div className="space-x-2">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => table.previousPage()}
-              disabled={!table.getCanPreviousPage()}
-            >
-              Previous
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => table.nextPage()}
-              disabled={!table.getCanNextPage()}
-            >
-              Next
-            </Button>
-          </div>
+          <Pagination>
+            <PaginationContent>
+              <PaginationItem>
+                <PaginationPrevious
+                  onClick={() => table.previousPage()}
+                  disabled={!table.getCanPreviousPage()}
+                />
+              </PaginationItem>
+              
+              {getPageNumbers().map((pageNum, idx) => (
+                <PaginationItem key={idx}>
+                  {pageNum === null ? (
+                    <PaginationEllipsis />
+                  ) : (
+                    <PaginationLink
+                      isActive={currentPage === pageNum}
+                      onClick={() => table.setPageIndex(pageNum - 1)}
+                    >
+                      {pageNum}
+                    </PaginationLink>
+                  )}
+                </PaginationItem>
+              ))}
+
+              <PaginationItem>
+                <PaginationNext
+                  onClick={() => table.nextPage()}
+                  disabled={!table.getCanNextPage()}
+                />
+              </PaginationItem>
+            </PaginationContent>
+          </Pagination>
         </div>
       </main>
     </div>
