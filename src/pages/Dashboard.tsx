@@ -54,6 +54,7 @@ export default function Dashboard() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [uploadingStatement, setUploadingStatement] = useState(false);
+  const [downloadingBills, setDownloadingBills] = useState(false);
   const [dateFilter, setDateFilter] = useState({ start: '', end: '' });
   const [uploadingBill, setUploadingBill] = useState<string | null>(null);
   const [sorting, setSorting] = React.useState<SortingState>([]);
@@ -243,6 +244,7 @@ export default function Dashboard() {
   };
 
   const handleDownloadBills = async () => {
+    setDownloadingBills(true);
     setError('');
     try {
       const JSZip = (await import('jszip')).default;
@@ -251,9 +253,12 @@ export default function Dashboard() {
       if (userError || !user) {
         throw new Error('User not authenticated');
       }
-
-      const billPromises = transactions
-        .filter((t) => t.bill)
+      const billedTransactions = transactions.filter((t) => t.bill);
+      if (billedTransactions.length === 0) {
+        setError('No bills available to download');
+        return;
+      }
+      const billPromises = billedTransactions
         .map(async (transaction) => {
           const { data: billName, error: billError } = await supabase
             .storage
@@ -293,7 +298,10 @@ export default function Dashboard() {
     } catch (err) {
       setError('Failed to download bills');
       console.error(err);
+    }finally {
+      setDownloadingBills(false);
     }
+
   };
 
   const handleDeleteSelected = async () => {
@@ -409,9 +417,10 @@ export default function Dashboard() {
             variant="secondary" 
             className="flex items-center gap-2" 
             onClick={handleDownloadBills}
+            disabled={downloadingBills}
           >
             <Download className="w-4 h-4" />
-            Download Bills
+            {downloadingBills ? 'Downloading...' : 'Download Bills'}
           </Button>
 
           {table.getFilteredSelectedRowModel().rows.length > 0 && (
