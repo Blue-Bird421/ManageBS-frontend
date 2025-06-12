@@ -18,6 +18,7 @@ import { useNavigate } from 'react-router-dom';
 import { transactionService, Transaction } from '../services/transactions';
 import { authService } from '../services/auth';
 import Header from "../components/Header";
+import { LoadingScreen } from "../components/LoadingScreen";
 import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
 import { Checkbox } from "../components/ui/checkbox";
@@ -52,6 +53,7 @@ export default function Dashboard() {
   const navigate = useNavigate();
   const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [loading, setLoading] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState(0);
   const [error, setError] = useState('');
   const [uploadingStatement, setUploadingStatement] = useState(false);
   const [downloadingBills, setDownloadingBills] = useState(false);
@@ -198,7 +200,27 @@ export default function Dashboard() {
     setError('');
     
     try {
+      // Simulate progress updates
+      const progressInterval = setInterval(() => {
+        setUploadProgress(prev => {
+          if (prev >= 90) {
+            clearInterval(progressInterval);
+            return 90;
+          }
+          return prev + 10;
+        });
+      }, 500);
+
       await transactionService.uploadStatement(file);
+      
+      // Complete the progress
+      clearInterval(progressInterval);
+      setUploadProgress(100);
+      setTimeout(() => {
+        setUploadingStatement(false);
+        setUploadProgress(0);
+      }, 500);
+
       await fetchTransactions();
     } catch (err) {
       setError('Failed to upload statement');
@@ -301,7 +323,6 @@ export default function Dashboard() {
     }finally {
       setDownloadingBills(false);
     }
-
   };
 
   const handleDeleteSelected = async () => {
@@ -313,7 +334,6 @@ export default function Dashboard() {
             transactionService.deleteBill(row.original.id) ;
           transactionService.deleteTransaction(row.original.id)
           await fetchTransactions();
-
         })
       )
       setRowSelection({});
@@ -383,6 +403,7 @@ export default function Dashboard() {
 
   return (
     <div className="min-h-screen bg-background">
+      {uploadingStatement && <LoadingScreen progress={uploadProgress} />}
       <Header />
 
       <main className="container mx-auto px-4 py-8">
@@ -468,33 +489,6 @@ export default function Dashboard() {
             }
             className="max-w-sm"
           />
-
-          {/* <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button variant="outline" className="ml-auto">
-                Columns <ChevronDown className="ml-2 h-4 w-4" />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              {table
-                .getAllColumns()
-                .filter((column) => column.getCanHide())
-                .map((column) => {
-                  return (
-                    <DropdownMenuCheckboxItem
-                      key={column.id}
-                      className="capitalize"
-                      checked={column.getIsVisible()}
-                      onCheckedChange={(value) =>
-                        column.toggleVisibility(!!value)
-                      }
-                    >
-                      {column.id}
-                    </DropdownMenuCheckboxItem>
-                  );
-                })}
-            </DropdownMenuContent>
-          </DropdownMenu> */}
         </div>
 
         <div className="rounded-md border">
