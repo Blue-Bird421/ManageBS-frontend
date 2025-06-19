@@ -24,15 +24,37 @@ export const transactionService = {
   },
 
   async uploadStatement(file: File): Promise<any> {
-    const formData = new FormData();
-    formData.append('file', file);
-
-    // Retrieve the user ID from Supabase
     const { data: { user }, error: userError } = await supabase.auth.getUser();
     if (userError || !user) {
       throw new Error('User not authenticated');
     }
-    formData.append('userId', user.id); // Add user ID to the form data
+
+    const fileName = file.name;
+    const userId = user.id; 
+    const fileType = file.type;
+    const formData = new FormData();
+
+    formData.append('fileName', fileName); // Add file name to the form data
+    formData.append('userId', userId); // Add user ID to the form data
+
+    const filePath = `${userId}/${fileName}`;
+
+    
+    // Convert ArrayBuffer to Blob for upload
+    const blob = new Blob([file], { type: fileType });
+
+    // Upload the bill to the 'bills' bucket in Supabase Storage
+    const { error: uploadError } = await supabase.storage
+      .from('statements')
+      .upload(filePath, blob, {
+        contentType: fileType,
+        upsert: true,
+      });
+
+    if (uploadError) {
+      console.error('Error uploading Statement:', uploadError);
+      throw uploadError;
+    }
 
     const response = await fetch(`${server_URL}/api/transactions/statement`, {
       method: 'POST',
@@ -44,30 +66,8 @@ export const transactionService = {
       throw new Error('Failed to upload statement here');
     }
 
-    const statementData = await response.json();
-    const filteredData = statementData.filter(
-      (item: { date: string | null | undefined }) => item.date != null
-    );
-    console.log('Filtered data:', filteredData);
-
-    const { error } = await supabase
-      .from('transactions')
-      .insert(
-        filteredData.map((item: { date: string; description: string; amount: string }) => {
-          const numericAmount = parseFloat(item.amount.replace('.', ',').replace(',', '.'));
-          return {
-            date: item.date,
-            description: item.description,
-            amount: numericAmount
-          };
-        })
-      );
-    if (error) {
-      console.error('Error inserting transactions:', error);
-      throw error;
-    }
-
-    return statementData;
+    const statementResponse = await response.json();
+    return statementResponse;
   },
 
   async uploadBill(transactionId: string, bill: ArrayBuffer, fileType: string = 'application/pdf') {
