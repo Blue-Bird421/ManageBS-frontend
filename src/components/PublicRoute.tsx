@@ -1,23 +1,18 @@
-import React, { useEffect, useState } from "react";
-import { Navigate } from "react-router-dom";
-import { supabase } from "../config/supabase";
+import React from "react"
+import { Navigate } from "react-router-dom"
+import { useAuth } from "../hooks/useAuth"
+import { LoadingPage } from "./LoadingPage"
 
-export function PublicRoute({ children }: { children: React.ReactNode }) {
-  const [loading, setLoading] = useState(true);
-  const [user, setUser] = useState<any>(null);
+interface PublicRouteProps {
+  children: React.ReactNode;
+}
 
-  useEffect(() => {
-    supabase.auth.getUser().then(({ data }) => {
-      setUser(data.user);
-      setLoading(false);
-    });
-  }, []);
-
-  if (loading) return null; // or a loading spinner
-
-  if (user) {
-    return <Navigate to="/dashboard" replace />;
+export function PublicRoute({ children }: PublicRouteProps) {
+  const { user, loading } = useAuth();
+  
+  if (loading) {
+    return <LoadingPage />;
   }
 
-  return <>{children}</>;
+  return !user ? <>{children}</> : <Navigate to="/dashboard" />;
 }

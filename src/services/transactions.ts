@@ -28,21 +28,13 @@ export const transactionService = {
     if (userError || !user) {
       throw new Error('User not authenticated');
     }
-
-    const fileName = file.name;
-    const userId = user.id; 
+    
     const fileType = file.type;
-    const formData = new FormData();
-
-    formData.append('fileName', fileName); // Add file name to the form data
-    formData.append('userId', userId); // Add user ID to the form data
-
-    const filePath = `${userId}/${fileName}`;
-
+    const filePath = `${user.id}/${file.name}`;
     
     // Convert ArrayBuffer to Blob for upload
     const blob = new Blob([file], { type: fileType });
-
+    
     // Upload the bill to the 'bills' bucket in Supabase Storage
     const { error: uploadError } = await supabase.storage
       .from('statements')
@@ -51,19 +43,31 @@ export const transactionService = {
         upsert: true,
       });
 
-    if (uploadError) {
+      if (uploadError) {
       console.error('Error uploading Statement:', uploadError);
       throw uploadError;
     }
-
+  },
+  
+  async processStatement(file: File): Promise<any> {
+    // Retrieve the user ID from Supabase
+    const { data: { user }, error: userError } = await supabase.auth.getUser();
+    if (userError || !user) {
+      throw new Error('User not authenticated');
+    }
+    
+    const formData = new FormData();
+    formData.append('fileName', file.name); // Add file name to the form data
+    formData.append('userId', user.id); // Add user ID to the form data
+    
     const response = await fetch(`${server_URL}/api/transactions/statement`, {
       method: 'POST',
       body: formData,
     });
 
-    console.log('Response from server:', response);
+    // console.log('Response from server:', response);
     if (!response.ok) {
-      throw new Error('Failed to upload statement here');
+      throw new Error('Failed to upload statement');
     }
 
     const statementResponse = await response.json();

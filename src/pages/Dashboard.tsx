@@ -52,23 +52,26 @@ import currencyCodes from '../lib/currencycode.json';
 export default function Dashboard() {
   const navigate = useNavigate();
   const [transactions, setTransactions] = useState<Transaction[]>([]);
-  const [loading, setLoading] = useState(false);
-  const [uploadProgress, setUploadProgress] = useState(0);
-  const [error, setError] = useState('');
-  const [uploadingStatement, setUploadingStatement] = useState(false);
-  const [downloadingBills, setDownloadingBills] = useState(false);
-  const [dateFilter, setDateFilter] = useState({ start: '', end: '' });
-  const [uploadingBill, setUploadingBill] = useState<string | null>(null);
   const [sorting, setSorting] = React.useState<SortingState>([]);
+  const [dateFilter, setDateFilter] = useState({ start: '', end: '' });
   const [columnFilters, setColumnFilters] = React.useState<ColumnFiltersState>([]);
   const [columnVisibility, setColumnVisibility] = React.useState<VisibilityState>({});
   const [rowSelection, setRowSelection] = React.useState({});
-  const [currency, setCurrency] = useState('EUR');
+  
+  const [error, setError] = useState('');
   const [deletesuccess, setDeleteSuccess] = useState('');
-
+  
+  const [loading, setLoading] = useState(false);
+  const [uploadingStatement, setUploadingStatement] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState(0);
+  const [processingStatement, setProcessingStatement] = useState(false);
+  const [uploadingBill, setUploadingBill] = useState<string | null>(null);
+  const [downloadingBills, setDownloadingBills] = useState(false);
+  
   const [{ pageIndex, pageSize }, setPagination] = React.useState<PaginationState>({ pageIndex: 0, pageSize: 20, })
   const pagination = React.useMemo( () => ({ pageIndex, pageSize, }), [pageIndex, pageSize] )
-
+  
+  const [currency, setCurrency] = useState('EUR');
   const currencyOptions = Object.entries(currencyCodes).map(([code, name]) => ({
     value: code,
     label: `${code}`,
@@ -174,6 +177,8 @@ export default function Dashboard() {
   }, [dateFilter, deletesuccess]);
 
   const fetchTransactions = async () => {
+    setLoading(true);
+
     try {
       const data = await transactionService.fetchTransactions();
       const filteredData = data.filter((transaction: Transaction) => {
@@ -189,6 +194,8 @@ export default function Dashboard() {
     } catch (err) {
       setError('Failed to fetch transactions');
       console.error(err);
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -221,11 +228,17 @@ export default function Dashboard() {
         setUploadProgress(0);
       }, 500);
 
+      setProcessingStatement(true);
+      await transactionService.processStatement(file);
+      setProcessingStatement(false);
+
       await fetchTransactions();
     } catch (err) {
-      setError('Failed to upload statement');
+      setError('Failed to upload statement. Please try again.'); // TODO: pdf reupload
     } finally {
       setUploadingStatement(false);
+      setProcessingStatement(false);
+      setUploadProgress(0);
       (event.target as HTMLInputElement).value = '';
     }
   };
@@ -336,8 +349,8 @@ export default function Dashboard() {
           await fetchTransactions();
         })
       )
-      setRowSelection({});
       setDeleteSuccess('Selected transactions deleted successfully!');
+      setRowSelection({});
       setTimeout(() => setDeleteSuccess(''), 3000);
       
     } catch (err) {
@@ -377,7 +390,7 @@ export default function Dashboard() {
 
   const getPageNumbers = () => {
     const pages: (number|null)[] = [];
-    if (totalPages <= 7) {
+    if (totalPages <= 5) {
       for (let i = 1; i <= totalPages; i++) {
         pages.push(i);
       }
@@ -406,7 +419,7 @@ export default function Dashboard() {
       {uploadingStatement && <LoadingScreen progress={uploadProgress} />}
       <Header />
 
-      <main className="container mx-auto px-4 py-8">
+      <main className="w-4/5 mx-auto px-4 pt-8">
         {error && (
           <div className="mb-4 bg-destructive/10 text-destructive p-4 rounded-lg">
             {error}
@@ -426,11 +439,14 @@ export default function Dashboard() {
               accept=".pdf"
               onChange={handleStatementUpload}
               className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
-              disabled={uploadingStatement}
+              disabled={uploadingStatement || processingStatement}
             />
-            <Button disabled={uploadingStatement} className="flex items-center gap-2">
+            <Button 
+              disabled={uploadingStatement || processingStatement} 
+              className="flex items-center gap-2"
+            >
               <Upload className="w-4 h-4" />
-              {uploadingStatement ? 'Uploading...' : 'Upload Statement'}
+              {uploadingStatement ? 'Uploading...' : processingStatement ? 'Processing...' : 'Upload Statement'}
             </Button>
           </div>
 
@@ -451,7 +467,7 @@ export default function Dashboard() {
               onClick={handleDeleteSelected}
             >
               <Trash2 className="w-4 h-4" />
-              Delete Selected
+              Delete Selected ({table.getFilteredSelectedRowModel().rows.length})
             </Button>
           )}
           <div className="ml-auto flex items-center gap-2">
@@ -510,6 +526,20 @@ export default function Dashboard() {
               ))}
             </TableHeader>
             <TableBody>
+              {processingStatement && (
+                <TableRow>
+                  <TableCell
+                    colSpan={columns.length}
+                    className="h-24 text-center"
+                  >
+                    <div className="flex flex-col items-center justify-center">
+                      <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary mb-4"></div>
+                      <p className="font-medium text-base">Processing statement data...</p>
+                      <p className="text-sm text-muted-foreground">This may take a few minutes</p>
+                    </div>
+                  </TableCell>
+                </TableRow>
+              )}
               {table.getRowModel().rows?.length ? (
                 table.getRowModel().rows.map((row) => (
                   <TableRow
@@ -523,56 +553,83 @@ export default function Dashboard() {
                     ))}
                   </TableRow>
                 ))
-              ) : (
-                <TableRow>
-                  <TableCell
-                    colSpan={columns.length}
-                    className="h-24 text-center"
-                  >
-                    No results.
-                  </TableCell>
-                </TableRow>
-              )}
+              ) : (<>
+                {!processingStatement && (
+                  <TableRow>
+                    <TableCell
+                      colSpan={columns.length}
+                      className="h-24 text-center"
+                    >
+                      <span className="text-sm text-muted-foreground">
+                      {loading ? "Loading transactions..." : "No transactions found"}
+                      </span>
+                    </TableCell>
+                  </TableRow>
+                )}
+              </>)}
             </TableBody>
           </Table>
         </div>
-        <div className="flex items-center justify-between space-x-2 py-4">
-          <div className="flex-1 text-sm text-muted-foreground">
-            {table.getFilteredSelectedRowModel().rows.length} of{" "}
-            {table.getFilteredRowModel().rows.length} transaction(s) selected.
-          </div>
-          <Pagination>
-            <PaginationContent>
-              <PaginationItem>
-                <PaginationPrevious
-                  onClick={() => table.previousPage()}
-                  disabled={!table.getCanPreviousPage()}
-                />
-              </PaginationItem>
-              
-              {getPageNumbers().map((pageNum, idx) => (
-                <PaginationItem key={idx}>
-                  {pageNum === null ? (
-                    <PaginationEllipsis />
-                  ) : (
-                    <PaginationLink
-                      isActive={currentPage === pageNum}
-                      onClick={() => table.setPageIndex(pageNum - 1)}
-                    >
-                      {pageNum}
-                    </PaginationLink>
-                  )}
-                </PaginationItem>
+        <div className="grid grid-cols-3 items-center py-4">
+          {/* Left column - Page size controls */}
+          <div className="flex items-center gap-2 whitespace-nowrap">
+            <div className="flex rounded-md border">
+              {[25, 50, 100].map((size) => (
+                <Button
+                  key={size}
+                  variant={pageSize === size ? "secondary" : "ghost"}
+                  className={`h-7 px-2 rounded-none text-xs ${
+                    pageSize === size ? "bg-muted" : ""
+                  }`}
+                  onClick={() => table.setPageSize(size)}
+                >
+                  {size}
+                </Button>
               ))}
+            </div>
+            <span className="text-xs text-muted-foreground">
+              transactions per page
+            </span>
+          </div>
+          
+          {/* Center column - Pagination */}
+          <div className="flex justify-center">
+            <Pagination>
+              <PaginationContent>
+                <PaginationItem>
+                  <PaginationPrevious
+                    onClick={() => table.previousPage()}
+                    disabled={!table.getCanPreviousPage()}
+                  />
+                </PaginationItem>
+                
+                {getPageNumbers().map((pageNum, idx) => (
+                  <PaginationItem key={idx}>
+                    {pageNum === null ? (
+                      <PaginationEllipsis />
+                    ) : (
+                      <PaginationLink
+                        isActive={currentPage === pageNum}
+                        onClick={() => table.setPageIndex(pageNum - 1)}
+                      >
+                        {pageNum}
+                      </PaginationLink>
+                    )}
+                  </PaginationItem>
+                ))}
 
-              <PaginationItem>
-                <PaginationNext
-                  onClick={() => table.nextPage()}
-                  disabled={!table.getCanNextPage()}
-                />
-              </PaginationItem>
-            </PaginationContent>
-          </Pagination>
+                <PaginationItem>
+                  <PaginationNext
+                    onClick={() => table.nextPage()}
+                    disabled={!table.getCanNextPage()}
+                  />
+                </PaginationItem>
+              </PaginationContent>
+            </Pagination>
+          </div>
+          
+          {/* Right column - Empty to balance the layout */}
+          <div></div>
         </div>
       </main>
     </div>

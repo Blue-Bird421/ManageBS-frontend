@@ -3,23 +3,23 @@ import { Link, useNavigate, useLocation } from "react-router-dom";
 import { Button } from "../components/ui/button";
 import { LogOut } from "lucide-react";
 import { supabase } from "../config/supabase";
+import { useAuth } from "../hooks/useAuth";
 
 export default function Header() {
-  const [user, setUser] = useState<any>(null);
   const navigate = useNavigate();
-  const location = useLocation();
+  const { user, loading } = useAuth();
 
-  useEffect(() => {
-    supabase.auth.getUser().then(({ data }) => setUser(data.user));
-    const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
-      setUser(session?.user ?? null);
-    });
-    return () => { listener?.subscription.unsubscribe(); };
-  }, []);
+  // useEffect(() => {
+  //   supabase.auth.getUser().then(({ data }) => setUser(data.user));
+  //   const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
+  //     setUser(session?.user ?? null);
+  //   });
+  //   return () => { listener?.subscription.unsubscribe(); };
+  // }, []);
 
   const handleLogout = async () => {
     await supabase.auth.signOut();
-    setUser(null);
+    // setUser(null);
     navigate("/");
   };
 
@@ -29,28 +29,28 @@ export default function Header() {
         <h1 className="text-2xl font-bold">
           <Link to="/">ManageBS</Link>
         </h1>
-        <div className="flex items-center gap-4">
-          {!user && location.pathname !== "/login" && (
-            <Link to="/login">
-              <Button variant="ghost">Login</Button>
-            </Link>
-          )}
-          {!user && location.pathname !== "/register" && (
-            <Link to="/register">
-              <Button>Open an account</Button>
-            </Link>
-          )}
-          {user && (
-            <Button
+        {!loading && (
+          <div className="flex items-center gap-4">
+            {!user && (<>
+              <Link to="/login">
+                <Button variant="ghost">Login</Button>
+              </Link>
+              <Link to="/register">
+                <Button>Open an account</Button>
+              </Link>
+            </>)}
+            {user && (
+              <Button
               variant="ghost"
               onClick={handleLogout}
               className="flex items-center gap-2"
-            >
-              <LogOut className="w-4 h-4" />
-              Logout
-            </Button>
-          )}
-        </div>
+              >
+                <LogOut className="w-4 h-4" />
+                Logout
+              </Button>
+            )}
+          </div>
+        )}
       </div>
     </header>
   );
