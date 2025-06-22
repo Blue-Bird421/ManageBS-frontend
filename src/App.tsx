@@ -7,6 +7,8 @@ import Landing from './pages/Landing';
 import Login from './pages/Login';
 import Register from './pages/Register';
 import Dashboard from './pages/Dashboard';
+import ForgotPassword from './pages/ForgotPassword';
+import UpdatePassword from './pages/UpdatePassword';
 
 function App() {
   return (
@@ -25,9 +27,9 @@ function App() {
                 <Register />
               </PublicRoute>
             } />
-            <Route
-              path="/dashboard"
-              element={
+            <Route path="/forgot-password" element={<ForgotPassword />} />
+            <Route path="/update-password" element={<UpdatePassword />} />
+            <Route path="/dashboard" element={
                 <PrivateRoute>
                   <Dashboard />
                 </PrivateRoute>

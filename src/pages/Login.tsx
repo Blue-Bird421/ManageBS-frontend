@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
+import React, { useState, useEffect } from 'react';
+import { useNavigate, Link, useLocation } from 'react-router-dom';
 import { authService } from '../services/auth';
 import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
@@ -9,16 +9,28 @@ import { useTheme } from '../components/ThemeProvider';
 
 export default function Login() {
   const navigate = useNavigate();
+  const location = useLocation();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
+  const [success, setSuccess] = useState('');
   const [loading, setLoading] = useState(false);
   const {theme, setTheme} = useTheme();
+
+  useEffect(() => {
+    // Check if there's a success message from password reset
+    if (location.state?.message) {
+      setSuccess(location.state.message);
+      // Clear the state to prevent showing the message on refresh
+      window.history.replaceState({}, document.title);
+    }
+  }, [location]);
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
     setError('');
+    setSuccess('');
 
     try {
       await authService.login(email, password);
@@ -67,6 +79,11 @@ export default function Login() {
                   {error}
                 </div>
               )}
+              {success && (
+                <div className="bg-green-500/10 text-green-600 text-sm p-3 rounded-md">
+                  {success}
+                </div>
+              )}
               <div className="space-y-2">
                 <label className="text-sm font-medium text-foreground" htmlFor="email">
                   Email address
@@ -82,9 +99,17 @@ export default function Login() {
                 />
               </div>
               <div className="space-y-2">
-                <label className="text-sm font-medium text-foreground" htmlFor="password">
-                  Password
-                </label>
+                <div className="flex items-center justify-between">
+                  <label className="text-sm font-medium text-foreground" htmlFor="password">
+                    Password
+                  </label>
+                  <Link 
+                    to="/forgot-password" 
+                    className="text-sm text-primary hover:underline font-medium"
+                  >
+                    Forgot password?
+                  </Link>
+                </div>
                 <Input
                   id="password"
                   type="password"
