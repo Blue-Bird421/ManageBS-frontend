@@ -139,7 +139,7 @@ export default function Dashboard() {
                 <Button
                   variant="ghost"
                   size="icon"
-                  onClick={() => handleDeleteBill(transaction.id)}
+                  onClick={() => handleDeleteBill(transaction)}
                   className="text-destructive hover:text-destructive/90"
                 >
                   <Trash2 className="w-4 h-4" />
@@ -271,8 +271,7 @@ export default function Dashboard() {
       reader.onload = async () => {
         await transactionService.uploadBill(
           transactionId,
-          reader.result as ArrayBuffer,
-          file.type 
+          file
         );
         setUploadingBill(null);
         await fetchTransactions();
@@ -284,12 +283,12 @@ export default function Dashboard() {
     }
   };
 
-  const handleDeleteBill = async (transactionId: string) => {
+  const handleDeleteBill = async (transaction: Transaction) => {
     try {
-      await transactionService.deleteBill(transactionId);
+      await transactionService.deleteBill(transaction);
       await fetchTransactions();
     } catch (err) {
-      setError('Failed to delete bill');
+      setError('Failed to delete bill');  
       console.error(err);
     }
   };
@@ -331,7 +330,7 @@ export default function Dashboard() {
           }
 
           const extension = fileNameSearch.split('.').pop(); 
-          const fileName = `${format(new Date(transaction.date), 'yyyy-MM-dd')}-${transaction.description.substring(0,10)}-${currency} ${transaction.amount}-${transaction.id}.${extension}`;
+          const fileName = `[${transaction.bill}] ${format(new Date(transaction.date), 'yyyy-MM-dd')}-${transaction.description.substring(0,10)}-${currency} ${transaction.amount}.${extension}`;
           
           zip.file(fileName, billData, { binary: true });
         });
@@ -360,7 +359,7 @@ export default function Dashboard() {
       await Promise.all(
         selectedRows.map(async row =>{ 
           if(row.original.bill)
-            transactionService.deleteBill(row.original.id) ;
+            transactionService.deleteBill(row.original) ;
           transactionService.deleteTransaction(row.original.id)
           await fetchTransactions();
         })
