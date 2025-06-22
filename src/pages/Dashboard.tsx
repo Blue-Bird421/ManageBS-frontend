@@ -83,6 +83,11 @@ export default function Dashboard() {
       enableHiding: false,
     },
     {
+      accessorKey: "description",
+      header: "Description",
+      cell: ({ row }) => <div>{row.getValue("description")}</div>,
+    },
+    {
       accessorKey: "date",
       header: ({ column }) => (
         <div className="w-[80px]">
@@ -101,11 +106,6 @@ export default function Dashboard() {
           {format(new Date(row.getValue("date")), 'MMM d, yyyy')}
         </div>
       ),
-    },
-    {
-      accessorKey: "description",
-      header: "Description",
-      cell: ({ row }) => <div>{row.getValue("description")}</div>,
     },
     {
       accessorKey: "amount",
@@ -237,7 +237,20 @@ export default function Dashboard() {
 
       await fetchTransactions();
     } catch (err) {
-      setError('Failed to upload statement. Please try again.'); // TODO: pdf reupload
+      setUploadProgress(0);
+      
+      // Handle specific error types
+      if (err instanceof Error) {
+        if (err.message === 'File already exists') {
+          setError(`${file.name} has already been uploaded. Please select a different file or rename this file before uploading.`);
+        } else if (err.message === 'Failed to process statement') {
+          setError('Failed to process statement. Please ensure the file is in the correct format.');
+        } else {
+          setError(`Failed to upload statement: ${err.message}`);
+        }
+      } else {
+        setError('Failed to upload statement. Please try again.');
+      }
     } finally {
       setUploadingStatement(false);
       setProcessingStatement(false);
@@ -388,238 +401,238 @@ export default function Dashboard() {
       {uploadingStatement && <LoadingScreen progress={uploadProgress} />}
       <Header />
 
-      <main className="w-4/5 mx-auto px-4 pt-8">
+      <main className="w-[90%] mx-auto px-4 pt-8">
         {error && (
           <div className="mb-4 bg-destructive/10 text-destructive p-4 rounded-lg">
-            Error: {error}
+        Error: {error}
           </div>
         )}
 
         {deletesuccess && (
           <div className="mb-4 bg-green-100 text-green-800 p-4 rounded-lg">
-            {deletesuccess}
+        {deletesuccess}
           </div>
         )}
 
         <div className="sticky-controls py-4 mb-4">
           <div className="flex gap-4 mb-4">
-            <div className="relative">
-              <input
-                type="file"
-                accept=".pdf"
-                onChange={handleStatementUpload}
-                className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
-              disabled={uploadingStatement || processingStatement}
-              />
-            <Button 
-              disabled={uploadingStatement || processingStatement} 
-              className="flex items-center gap-2"
-            >
-                <Upload className="w-4 h-4" />
-              {uploadingStatement ? 'Uploading...' : processingStatement ? 'Processing...' : 'Upload Statement'}
-              </Button>
-            </div>
+        <div className="relative">
+          <input
+            type="file"
+            accept=".pdf"
+            onChange={handleStatementUpload}
+            className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+          disabled={uploadingStatement || processingStatement}
+          />
+        <Button 
+          disabled={uploadingStatement || processingStatement} 
+          className="flex items-center gap-2 text-primary-foreground"
+        >
+          <Upload className="w-4 h-4" />
+          {uploadingStatement ? 'Uploading...' : processingStatement ? 'Processing...' : 'Upload Statement'}
+        </Button>
+        </div>
 
-            <Button 
-              variant="secondary" 
-              className="flex items-center gap-2" 
-              onClick={handleDownloadBills}
-              disabled={downloadingBills}
-            >
-              <Download className="w-4 h-4" />
-              {downloadingBills ? 'Downloading...' : 'Download Bills'}
-            </Button>
+        <Button 
+          variant="secondary" 
+          className="flex items-center gap-2" 
+          onClick={handleDownloadBills}
+          disabled={downloadingBills}
+        >
+          <Download className="w-4 h-4" />
+          {downloadingBills ? 'Downloading...' : 'Download Bills'}
+        </Button>
 
-            {table.getFilteredSelectedRowModel().rows.length > 0 && (
-              <Button
-                variant="destructive"
-                className="flex items-center gap-2"
-                onClick={handleDeleteSelected}
-              >
-                <Trash2 className="w-4 h-4" />
-                Delete Selected ({table.getFilteredSelectedRowModel().rows.length})
-              </Button>
-            )}
-            <div className="ml-auto flex items-center gap-2">
-              <span className="text-sm font-medium">Currency:</span>
-              <Combobox
-                value={currency}
-                onChange={setCurrency}
-                options={currencyOptions}
-              />
-            </div>
+        {table.getFilteredSelectedRowModel().rows.length > 0 && (
+          <Button
+            variant="destructive"
+            className="flex items-center gap-2"
+            onClick={handleDeleteSelected}
+          >
+            <Trash2 className="w-4 h-4" />
+            Delete Selected ({table.getFilteredSelectedRowModel().rows.length})
+          </Button>
+        )}
+        <div className="ml-auto flex items-center gap-2">
+          <span className="text-sm font-medium">Currency:</span>
+          <Combobox
+            value={currency}
+            onChange={setCurrency}
+            options={currencyOptions}
+          />
+        </div>
           </div>
 
           <div className="flex items-center gap-4">
-            <div className="flex items-center gap-2">
-              <Input
-                type="date"
-                value={dateFilter.start}
-                onChange={(e) => setDateFilter(prev => ({ ...prev, start: e.target.value }))}
-                className="w-40"
-              />
-              <span>to</span>
-              <Input
-                type="date"
-                value={dateFilter.end}
-                onChange={(e) => setDateFilter(prev => ({ ...prev, end: e.target.value }))}
-                className="w-40"
-              />
-            </div>
+        <div className="flex items-center gap-2">
+          <Input
+            type="date"
+            value={dateFilter.start}
+            onChange={(e) => setDateFilter(prev => ({ ...prev, start: e.target.value }))}
+            className="w-40"
+          />
+          <span>to</span>
+          <Input
+            type="date"
+            value={dateFilter.end}
+            onChange={(e) => setDateFilter(prev => ({ ...prev, end: e.target.value }))}
+            className="w-40"
+          />
+        </div>
 
-            <Input
-              placeholder="Search transactions..."
-              value={(table.getColumn("description")?.getFilterValue() as string) ?? ""}
-              onChange={(event) =>
-                table.getColumn("description")?.setFilterValue(event.target.value)
-              }
-              className="max-w-sm"
-            />
+        <Input
+          placeholder="Search transactions..."
+          value={(table.getColumn("description")?.getFilterValue() as string) ?? ""}
+          onChange={(event) =>
+            table.getColumn("description")?.setFilterValue(event.target.value)
+          }
+          className="max-w-sm"
+        />
           </div>
         </div>
 
         <div>
           <div className="rounded-t-md border border-b-0">
-            <Table>
-              <TableHeader>
-                {table.getHeaderGroups().map((headerGroup) => (
-                  <TableRow key={headerGroup.id}>
-                    {headerGroup.headers.map((header) => (
-                      <TableHead key={header.id}>
-                        {header.isPlaceholder
-                          ? null
-                          : flexRender(
-                              header.column.columnDef.header,
-                              header.getContext()
-                            )}
-                      </TableHead>
-                    ))}
-                  </TableRow>
-                ))}
-              </TableHeader>
-              <TableBody>
-              {processingStatement && (
-                <TableRow>
-                  <TableCell
-                    colSpan={columns.length}
-                    className="h-24 text-center"
-                  >
-                    <div className="flex flex-col items-center justify-center">
-                      <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary mb-4"></div>
-                      <p className="font-medium text-base">Processing statement data...</p>
-                      <p className="text-sm text-muted-foreground">This may take a few minutes</p>
-                    </div>
-                  </TableCell>
-                </TableRow>
-              )}
-                {table.getRowModel().rows?.length ? (
-                  table.getRowModel().rows.map((row) => (
-                    <TableRow
-                      key={row.id}
-                      data-state={row.getIsSelected() && "selected"}
-                    >
-                      {row.getVisibleCells().map((cell) => (
-                        <TableCell key={cell.id} >
-                          {flexRender(cell.column.columnDef.cell, cell.getContext())}
-                        </TableCell>
-                      ))}
-                    </TableRow>
-                  ))
-              ) : (<>
-                {!processingStatement && (
-                  <TableRow>
-                    <TableCell
-                      colSpan={columns.length}
-                      className="h-24 text-center"
-                    >
-                      <span className="text-sm text-muted-foreground">
-                      {loading ? "Loading transactions..." : "No transactions found"}
-                      </span>
-                    </TableCell>
-                  </TableRow>
+        <Table>
+          <TableHeader>
+            {table.getHeaderGroups().map((headerGroup) => (
+          <TableRow key={headerGroup.id}>
+            {headerGroup.headers.map((header) => (
+              <TableHead key={header.id}>
+            {header.isPlaceholder
+              ? null
+              : flexRender(
+              header.column.columnDef.header,
+              header.getContext()
                 )}
-              </>)}
-              </TableBody>
-            </Table>
+              </TableHead>
+            ))}
+          </TableRow>
+            ))}
+          </TableHeader>
+          <TableBody>
+          {processingStatement && (
+            <TableRow>
+          <TableCell
+            colSpan={columns.length}
+            className="h-24 text-center"
+          >
+            <div className="flex flex-col items-center justify-center">
+              <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary mb-4"></div>
+              <p className="font-medium text-base">Processing statement data...</p>
+              <p className="text-sm text-muted-foreground">This may take a few minutes</p>
+            </div>
+          </TableCell>
+            </TableRow>
+          )}
+            {table.getRowModel().rows?.length ? (
+          table.getRowModel().rows.map((row) => (
+            <TableRow
+              key={row.id}
+              data-state={row.getIsSelected() && "selected"}
+            >
+              {row.getVisibleCells().map((cell) => (
+            <TableCell key={cell.id} >
+              {flexRender(cell.column.columnDef.cell, cell.getContext())}
+            </TableCell>
+              ))}
+            </TableRow>
+          ))
+          ) : (<>
+            {!processingStatement && (
+          <TableRow>
+            <TableCell
+              colSpan={columns.length}
+              className="h-24 text-center"
+            >
+              <span className="text-sm text-muted-foreground">
+              {loading ? "Loading transactions..." : "No transactions found"}
+              </span>
+            </TableCell>
+          </TableRow>
+            )}
+          </>)}
+          </TableBody>
+        </Table>
           </div>
         </div>
 
         <div className="sticky-pagination py-4">
           <div className="flex items-center justify-between">
-            <div className="flex items-center gap-6">
-              <div className="flex items-center gap-2">
-                <div className="flex border rounded-md overflow-hidden">
-                  {[25, 50, 100].map((size) => (
-                    <Button
-                      key={size}
-                      className={`h-8 px-3 text-xs transition-colors rounded-none outline outline-1 outline-border ${
-                        pageSize === size
-                        ? 'bg-primary text-primary-foreground'
-                        : 'bg-background hover:bg-muted text-muted-foreground'
-                      }`}
-                      onClick={() => table.setPageSize(size)}
-                    >
-                      {size}
-                    </Button>
-                  ))}
-                </div>
-                <span className="text-sm text-muted-foreground">
-                  transactions per page
-                </span>
-              </div>
-              {/* <div className="text-sm text-muted-foreground">
-                {table.getFilteredSelectedRowModel().rows.length} of{" "}
-                {table.getFilteredRowModel().rows.length} row(s) selected
-              </div> */}
+        <div className="flex items-center gap-6">
+          <div className="flex items-center gap-2">
+            <div className="flex border rounded-md overflow-hidden">
+          {[25, 50, 100].map((size) => (
+            <Button
+              key={size}
+              className={`h-8 px-3 text-xs transition-colors rounded-none outline outline-1 outline-border ${
+            pageSize === size
+            ? 'bg-primary text-primary-foreground'
+            : 'bg-background hover:bg-muted text-muted-foreground'
+              }`}
+              onClick={() => table.setPageSize(size)}
+            >
+              {size}
+            </Button>
+          ))}
             </div>
-            
-            <div className="flex items-center gap-4">
-              {/* <div className="text-xs font-medium">
-                Page {pageIndex + 1} of{" "}
-                {table.getPageCount()}
-              </div> */}
-              <div className="text-xs text-muted-foreground">
-                {pageIndex * pageSize + 1}-
-                {Math.min(
-                  (pageIndex + 1) * pageSize,
-                  table.getFilteredRowModel().rows.length
-                )} of {table.getFilteredRowModel().rows.length}
-              </div>
-              <div className="flex items-center gap-2">
-                <Button
-                  variant="outline"
-                  className="h-8 w-8 p-0 btn-outline"
-                  onClick={() => table.setPageIndex(0)}
-                  disabled={!table.getCanPreviousPage()}
-                >
-                  <ChevronsLeft className="h-4 w-4" />
-                </Button>
-                <Button
-                  variant="outline"
-                  className="h-8 w-8 p-0 btn-outline"
-                  onClick={() => table.previousPage()}
-                  disabled={!table.getCanPreviousPage()}
-                >
-                  <ChevronLeft className="h-4 w-4" />
-                </Button>
-                <Button
-                  variant="outline"
-                  className="h-8 w-8 p-0 btn-outline"
-                  onClick={() => table.nextPage()}
-                  disabled={!table.getCanNextPage()}
-                >
-                  <ChevronRight className="h-4 w-4" />
-                </Button>
-                <Button
-                  variant="outline"
-                  className="h-8 w-8 p-0 btn-outline"
-                  onClick={() => table.setPageIndex(table.getPageCount() - 1)}
-                  disabled={!table.getCanNextPage()}
-                >
-                  <ChevronsRight className="h-4 w-4" />
-                </Button>
-              </div>
-            </div>
+            <span className="text-sm text-muted-foreground">
+          transactions per page
+            </span>
+          </div>
+          {/* <div className="text-sm text-muted-foreground">
+            {table.getFilteredSelectedRowModel().rows.length} of{" "}
+            {table.getFilteredRowModel().rows.length} row(s) selected
+          </div> */}
+        </div>
+        
+        <div className="flex items-center gap-4">
+          {/* <div className="text-xs font-medium">
+            Page {pageIndex + 1} of{" "}
+            {table.getPageCount()}
+          </div> */}
+          <div className="text-xs text-muted-foreground">
+            {pageIndex * pageSize + 1}-
+            {Math.min(
+          (pageIndex + 1) * pageSize,
+          table.getFilteredRowModel().rows.length
+            )} of {table.getFilteredRowModel().rows.length}
+          </div>
+          <div className="flex items-center gap-2">
+            <Button
+          variant="outline"
+          className="h-8 w-8 p-0 btn-outline"
+          onClick={() => table.setPageIndex(0)}
+          disabled={!table.getCanPreviousPage()}
+            >
+          <ChevronsLeft className="h-4 w-4" />
+            </Button>
+            <Button
+          variant="outline"
+          className="h-8 w-8 p-0 btn-outline"
+          onClick={() => table.previousPage()}
+          disabled={!table.getCanPreviousPage()}
+            >
+          <ChevronLeft className="h-4 w-4" />
+            </Button>
+            <Button
+          variant="outline"
+          className="h-8 w-8 p-0 btn-outline"
+          onClick={() => table.nextPage()}
+          disabled={!table.getCanNextPage()}
+            >
+          <ChevronRight className="h-4 w-4" />
+            </Button>
+            <Button
+          variant="outline"
+          className="h-8 w-8 p-0 btn-outline"
+          onClick={() => table.setPageIndex(table.getPageCount() - 1)}
+          disabled={!table.getCanNextPage()}
+            >
+          <ChevronsRight className="h-4 w-4" />
+            </Button>
+          </div>
+        </div>
           </div>
         </div>
       </main>

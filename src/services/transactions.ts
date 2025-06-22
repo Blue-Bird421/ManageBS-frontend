@@ -30,8 +30,25 @@ export const transactionService = {
     }
     
     const fileType = file.type;
-    const filePath = `${user.id}/${file.name}`;
-    
+    const fileName = file.name;
+    const filePath = `${user.id}/${fileName}`;
+
+    // Check if file exists in the 'statements' bucket
+    const { data: existingFile, error: existingFileError } = await supabase.storage
+      .from('statements')
+      .list(user.id, {
+      search: fileName
+      });
+    if (existingFileError) {
+      console.error('Error checking for existing file:', existingFileError);
+      throw existingFileError;
+    }
+
+    if (existingFile && existingFile.length > 0) {
+      console.warn('File already exists in the statements bucket:', fileName);
+      throw new Error('File already exists');
+    }
+
     // Convert ArrayBuffer to Blob for upload
     const blob = new Blob([file], { type: fileType });
     
@@ -40,7 +57,6 @@ export const transactionService = {
       .from('statements')
       .upload(filePath, blob, {
         contentType: fileType,
-        upsert: true,
       });
 
       if (uploadError) {
@@ -67,7 +83,7 @@ export const transactionService = {
 
     // console.log('Response from server:', response);
     if (!response.ok) {
-      throw new Error('Failed to upload statement');
+      throw new Error('Failed to process statement');
     }
 
     const statementResponse = await response.json();
