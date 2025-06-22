@@ -13,22 +13,15 @@ import {
   useReactTable,
   PaginationState,
 } from "@tanstack/react-table";
-import { Upload, Download, LogOut, ArrowUpDown, ChevronDown, Receipt, Trash2 } from 'lucide-react';
-import { useNavigate } from 'react-router-dom';
+import { Upload, Download, ArrowUpDown, Receipt, Trash2, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, ChevronDown } from 'lucide-react';
 import { transactionService, Transaction } from '../services/transactions';
-import { authService } from '../services/auth';
 import Header from "../components/Header";
 import { LoadingScreen } from "../components/LoadingScreen";
+import { TransactionFilter } from "../components/TransactionFilter";
 import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
 import { Checkbox } from "../components/ui/checkbox";
 import { Combobox } from "../components/ui/combobox";
-import {
-  DropdownMenu,
-  DropdownMenuCheckboxItem,
-  DropdownMenuContent,
-  DropdownMenuTrigger,
-} from "../components/ui/dropdown-menu";
 import {
   Table,
   TableBody,
@@ -37,38 +30,42 @@ import {
   TableHeader,
   TableRow,
 } from "../components/ui/table";
-import {
-  Pagination,
-  PaginationContent,
-  PaginationEllipsis,
-  PaginationItem,
-  PaginationLink,
-  PaginationNext,
-  PaginationPrevious,
-} from "../components/ui/pagination";
 import { supabase } from '../config/supabase';
 import currencyCodes from '../lib/currencycode.json';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "../components/ui/dropdown-menu";
 
 export default function Dashboard() {
-  const navigate = useNavigate();
   const [transactions, setTransactions] = useState<Transaction[]>([]);
-  const [loading, setLoading] = useState(false);
-  const [uploadProgress, setUploadProgress] = useState(0);
-  const [error, setError] = useState('');
-  const [uploadingStatement, setUploadingStatement] = useState(false);
-  const [downloadingBills, setDownloadingBills] = useState(false);
-  const [dateFilter, setDateFilter] = useState({ start: '', end: '' });
-  const [uploadingBill, setUploadingBill] = useState<string | null>(null);
   const [sorting, setSorting] = React.useState<SortingState>([]);
+  const [dateFilter, setDateFilter] = useState({ start: '', end: '' });
   const [columnFilters, setColumnFilters] = React.useState<ColumnFiltersState>([]);
   const [columnVisibility, setColumnVisibility] = React.useState<VisibilityState>({});
   const [rowSelection, setRowSelection] = React.useState({});
-  const [currency, setCurrency] = useState('EUR');
+  
+  // Custom filter states
+  const [showDebitOnly, setShowDebitOnly] = useState(false);
+  const [showBillNotUploaded, setShowBillNotUploaded] = useState(false);
+  
+  const [error, setError] = useState('');
   const [deletesuccess, setDeleteSuccess] = useState('');
 
-  const [{ pageIndex, pageSize }, setPagination] = React.useState<PaginationState>({ pageIndex: 0, pageSize: 20, })
+  const [loading, setLoading] = useState(false);
+  const [uploadingStatement, setUploadingStatement] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState(0);
+  const [processingStatement, setProcessingStatement] = useState(false);
+  const [uploadingBill, setUploadingBill] = useState<string[]>([]);
+  const [downloadingBills, setDownloadingBills] = useState(false);
+  const [deletingTransactions, setDeletingTransactions] = useState(false);
+  
+  const [{ pageIndex, pageSize }, setPagination] = React.useState<PaginationState>({ pageIndex: 0, pageSize: 25, })
   const pagination = React.useMemo( () => ({ pageIndex, pageSize, }), [pageIndex, pageSize] )
 
+  const [currency, setCurrency] = useState('EUR');
   const currencyOptions = Object.entries(currencyCodes).map(([code, name]) => ({
     value: code,
     label: `${code}`,
@@ -98,36 +95,52 @@ export default function Dashboard() {
       enableHiding: false,
     },
     {
+      accessorKey: "description",
+      header: "Description",
+      cell: ({ row }) => <div className="min-w-0 max-w-md break-words">{row.getValue("description")}</div>,
+    },
+    {
       accessorKey: "date",
-      header: ({ column }) => {
-        return (
+      header: ({ column }) => (
+        <div className="w-[80px]">
           <Button
             variant="ghost"
             onClick={() => column.toggleSorting(column.getIsSorted() === "asc")}
+            className="w-full"
           >
             Date
-            <ArrowUpDown className="ml-2 h-4 w-4" />
+            {column.getIsSorted() === "asc" ? " ↑" : column.getIsSorted() === "desc" ? " ↓" : <ArrowUpDown className="ml-1 h-3 w-3" />}
           </Button>
-        );
-      },
-      cell: ({ row }) => format(new Date(row.getValue("date")), 'MMM d, yyyy'),
-    },
-    {
-      accessorKey: "description",
-      header: "Description",
-      cell: ({ row }) => <div>{row.getValue("description")}</div>,
+        </div>
+      ),
+      cell: ({ row }) => (
+        <div className="w-[80px] whitespace-nowrap">
+          {format(new Date(row.getValue("date")), 'MMM d, yyyy')}
+        </div>
+      ),
     },
     {
       accessorKey: "amount",
-      header: () => <div className="text-right">Amount</div>,
+      header: ({column}) => (
+        <div className="flex w-full items-center justify-end">
+          <Button
+            variant="ghost"
+            onClick={() => column.toggleSorting(column.getIsSorted() === "asc")}
+            className="text-right"
+          >
+            Amount
+            {column.getIsSorted() === "asc" ? " ↑" : column.getIsSorted() === "desc" ? " ↓" : <ArrowUpDown className="ml-1 h-3 w-3" />}
+          </Button>
+        </div>
+      ),
       cell: ({ row }) => {
         const amount = parseFloat(row.getValue("amount"));
         return <div className="text-right font-medium">{amount.toFixed(2)} {currency}</div>;
       },
-    },
-    {
+        },
+        {
       id: "bill",
-      header: "Bill",
+      header: () => <div className="text-center">Bill</div>,
       cell: ({ row }) => {
         const transaction = row.original;
         return (
@@ -138,7 +151,7 @@ export default function Dashboard() {
                 <Button
                   variant="ghost"
                   size="icon"
-                  onClick={() => handleDeleteBill(transaction.id)}
+                  onClick={() => handleDeleteBill(transaction)}
                   className="text-destructive hover:text-destructive/90"
                 >
                   <Trash2 className="w-4 h-4" />
@@ -146,21 +159,26 @@ export default function Dashboard() {
               </div>
             ) : (
               <div className="relative">
+                {uploadingBill.includes(transaction.id) ? (
+                  <span className="text-muted-foreground">Uploading...</span>
+                ) : (
+                <>
                 <input
                   type="file"
                   accept=".pdf,image/*"
                   onChange={(e) => handleBillUpload(e, transaction.id)}
                   className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
-                  disabled={uploadingBill === transaction.id}
+                  disabled={uploadingBill.includes(transaction.id)}
                 />
                 <Button
                   variant="ghost"
-                  disabled={uploadingBill === transaction.id}
-                  className="flex items-center gap-2"
+                  disabled={uploadingBill.includes(transaction.id)}
+                  className="flex items-center gap-2 btn-outline"
                 >
                   <Receipt className="w-4 h-4" />
-                  {uploadingBill === transaction.id ? 'Uploading...' : 'Upload'}
+                  Upload
                 </Button>
+                </>)}
               </div>
             )}
           </div>
@@ -169,26 +187,43 @@ export default function Dashboard() {
     },
   ];
 
+  // Filter transactions based on custom filters
+  const filteredTransactions = React.useMemo(() => {
+    let filtered = transactions.filter(transaction => {
+      const transactionDate = new Date(transaction.date);
+      const startDate = dateFilter.start ? new Date(dateFilter.start) : null;
+      const endDate = dateFilter.end ? new Date(dateFilter.end) : null;
+      
+      return (!startDate || transactionDate >= startDate) && 
+              (!endDate || transactionDate <= endDate);
+    });
+
+    if (showDebitOnly) {
+      filtered = filtered.filter(transaction => parseFloat(transaction.amount.toString()) < 0);
+    }
+
+    if (showBillNotUploaded) {
+      filtered = filtered.filter(transaction => !transaction.bill);
+    }
+
+    return filtered;
+  }, [transactions, dateFilter,showDebitOnly, showBillNotUploaded]);
+
   useEffect(() => {
     fetchTransactions();
-  }, [dateFilter, deletesuccess]);
+  }, [deletesuccess]);
 
   const fetchTransactions = async () => {
+    setLoading(true);
     try {
       const data = await transactionService.fetchTransactions();
-      const filteredData = data.filter((transaction: Transaction) => {
-        const transactionDate = new Date(transaction.date);
-        const startDate = dateFilter.start ? new Date(dateFilter.start) : null;
-        const endDate = dateFilter.end ? new Date(dateFilter.end) : null;
-        
-        return (!startDate || transactionDate >= startDate) && 
-               (!endDate || transactionDate <= endDate);
-      });
-      setTransactions(filteredData);
+      setTransactions(data);
       setLoading(false);
     } catch (err) {
       setError('Failed to fetch transactions');
       console.error(err);
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -201,6 +236,7 @@ export default function Dashboard() {
     
     try {
       // Simulate progress updates
+      setUploadProgress(0);
       const progressInterval = setInterval(() => {
         setUploadProgress(prev => {
           if (prev >= 90) {
@@ -221,11 +257,28 @@ export default function Dashboard() {
         setUploadProgress(0);
       }, 500);
 
+      setProcessingStatement(true);
+      await transactionService.processStatement(file);
+      setProcessingStatement(false);
+
       await fetchTransactions();
     } catch (err) {
-      setError('Failed to upload statement');
+      // Handle specific error types
+      if (err instanceof Error) {
+        if (err.message === 'File already exists') {
+          setError(`${file.name} has already been uploaded. Please select a different file or rename this file before uploading.`);
+        } else if (err.message === 'Failed to process statement') {
+          setError('Failed to process statement. Please ensure the file is in the correct format.');
+        } else {
+          setError(`Failed to upload statement: ${err.message}`);
+        }
+      } else {
+        setError('Failed to upload statement. Please try again.');
+      }
     } finally {
       setUploadingStatement(false);
+      setProcessingStatement(false);
+      setUploadProgress(0);
       (event.target as HTMLInputElement).value = '';
     }
   };
@@ -234,7 +287,7 @@ export default function Dashboard() {
     const file = event.target.files?.[0];
     if (!file) return;
 
-    setUploadingBill(transactionId);
+    setUploadingBill(prev => [...prev, transactionId]);
     setError('');
 
     try {
@@ -242,25 +295,25 @@ export default function Dashboard() {
       reader.onload = async () => {
         await transactionService.uploadBill(
           transactionId,
-          reader.result as ArrayBuffer,
-          file.type 
+          file
         );
-        setUploadingBill(null);
+        setUploadingBill(prev => prev.filter(id => id !== transactionId));
         await fetchTransactions();
       };
       reader.readAsArrayBuffer(file);
     } catch (err) {
       setError('Failed to upload bill');
+      setUploadingBill(prev => prev.filter(id => id !== transactionId));
       console.error(err);
     }
   };
 
-  const handleDeleteBill = async (transactionId: string) => {
+  const handleDeleteBill = async (transaction: Transaction) => {
     try {
-      await transactionService.deleteBill(transactionId);
+      await transactionService.deleteBill(transaction);
       await fetchTransactions();
     } catch (err) {
-      setError('Failed to delete bill');
+      setError('Failed to delete bill');  
       console.error(err);
     }
   };
@@ -302,7 +355,7 @@ export default function Dashboard() {
           }
 
           const extension = fileNameSearch.split('.').pop(); 
-          const fileName = `${format(new Date(transaction.date), 'yyyy-MM-dd')}-${transaction.description.substring(0,10)}-${currency} ${transaction.amount}-${transaction.id}.${extension}`;
+          const fileName = `[${transaction.bill}] ${format(new Date(transaction.date), 'yyyy-MM-dd')}-${transaction.description.substring(0,10)}-${currency} ${transaction.amount}.${extension}`;
           
           zip.file(fileName, billData, { binary: true });
         });
@@ -320,39 +373,67 @@ export default function Dashboard() {
     } catch (err) {
       setError('Failed to download bills');
       console.error(err);
-    }finally {
+    } finally {
       setDownloadingBills(false);
     }
   };
 
   const handleDeleteSelected = async () => {
     const selectedRows = table.getFilteredSelectedRowModel().rows;
+    setDeletingTransactions(true);
     try {
       await Promise.all(
-        selectedRows.map(async row =>{ 
-          if(row.original.bill)
-            transactionService.deleteBill(row.original.id) ;
-          transactionService.deleteTransaction(row.original.id)
+        selectedRows.map(async row => {
+          if (row.original.bill)
+            await transactionService.deleteBill(row.original);
+          await transactionService.deleteTransaction(row.original.id);
           await fetchTransactions();
         })
       )
-      setRowSelection({});
       setDeleteSuccess('Selected transactions deleted successfully!');
+      setRowSelection({});
       setTimeout(() => setDeleteSuccess(''), 3000);
       
     } catch (err) {
       setError('Failed to delete selected transactions');
       console.error(err);
-    } 
+    } finally {
+      setDeletingTransactions(false);
+    }
   };
 
-  const handleLogout = async () => {
-    await authService.logout();
-    navigate('/');
+  const handleDeleteSelectedBills = async () => {
+    const selectedRows = table.getFilteredSelectedRowModel().rows;
+    const rowsWithBills = selectedRows.filter(row => row.original.bill);
+    
+    if (rowsWithBills.length === 0) {
+      setError('No bills found in selected transactions');
+      setRowSelection({});
+      setTimeout(() => setError(''), 3000);
+      return;
+    }
+
+    setDeletingTransactions(true);
+    try {
+      await Promise.all(
+        rowsWithBills.map(row => transactionService.deleteBill(row.original))
+      );
+
+      setDeleteSuccess(`${rowsWithBills.length} bill(s) deleted successfully!`);
+      setRowSelection({});
+      setTimeout(() => setDeleteSuccess(''), 3000);
+
+      await fetchTransactions();
+    } catch (err) {
+      setError('Failed to delete selected bills');
+      console.error(err);
+    } finally {
+      setDeletingTransactions(false);
+    }
   };
 
   const table = useReactTable({
-    data: transactions,
+    data: filteredTransactions,
     columns,
     onSortingChange: setSorting,
     onColumnFiltersChange: setColumnFilters,
@@ -372,207 +453,289 @@ export default function Dashboard() {
     },
   });
 
-  const totalPages = table.getPageCount();
-  const currentPage = table.getState().pagination.pageIndex + 1;
-
-  const getPageNumbers = () => {
-    const pages: (number|null)[] = [];
-    if (totalPages <= 7) {
-      for (let i = 1; i <= totalPages; i++) {
-        pages.push(i);
-      }
-    } else {
-      pages.push(1);
-      
-      if (currentPage >= 4) {
-        pages.push(null);
-      }
-      
-      for (let i = Math.max(2, currentPage - 1); i <= Math.min(totalPages - 1, currentPage + 1); i++) {
-        pages.push(i);
-      }
-      
-      if (currentPage <= totalPages - 3) {
-        pages.push(null);
-      }
-      
-      pages.push(totalPages);
-    }
-    return pages;
-  };
-
   return (
     <div className="min-h-screen bg-background">
       {uploadingStatement && <LoadingScreen progress={uploadProgress} />}
+
       <Header />
 
-      <main className="container mx-auto px-4 py-8">
+      <main className="w-[90%] mx-auto px-4 pt-8">
         {error && (
           <div className="mb-4 bg-destructive/10 text-destructive p-4 rounded-lg">
-            {error}
+        Error: {error}
           </div>
         )}
 
         {deletesuccess && (
           <div className="mb-4 bg-green-100 text-green-800 p-4 rounded-lg">
-            {deletesuccess}
+        {deletesuccess}
           </div>
         )}
 
-        <div className="mb-8 flex gap-4">
-          <div className="relative">
-            <input
-              type="file"
-              accept=".pdf"
-              onChange={handleStatementUpload}
-              className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
-              disabled={uploadingStatement}
-            />
-            <Button disabled={uploadingStatement} className="flex items-center gap-2">
-              <Upload className="w-4 h-4" />
-              {uploadingStatement ? 'Uploading...' : 'Upload Statement'}
-            </Button>
-          </div>
+        <div className="sticky-controls py-4 mb-4">
+          <div className="flex gap-4 mb-4">
+            <div className="relative">
+              <input
+                type="file"
+                accept=".pdf"
+                onChange={handleStatementUpload}
+                className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+                disabled={uploadingStatement || processingStatement}
+              />
+              <Button 
+                disabled={uploadingStatement || processingStatement} 
+                className="flex items-center gap-2 text-primary-foreground"
+              >
+                <Upload className="w-4 h-4" />
+                {uploadingStatement ? 'Uploading...' : processingStatement ? 'Processing...' : 'Upload Statement'}
+              </Button>
+            </div>
 
-          <Button 
-            variant="secondary" 
-            className="flex items-center gap-2" 
-            onClick={handleDownloadBills}
-            disabled={downloadingBills}
-          >
-            <Download className="w-4 h-4" />
-            {downloadingBills ? 'Downloading...' : 'Download Bills'}
-          </Button>
-
-          {table.getFilteredSelectedRowModel().rows.length > 0 && (
-            <Button
-              variant="destructive"
-              className="flex items-center gap-2"
-              onClick={handleDeleteSelected}
+            <Button 
+              variant="secondary" 
+              className="flex items-center gap-2" 
+              onClick={handleDownloadBills}
+              disabled={downloadingBills}
             >
-              <Trash2 className="w-4 h-4" />
-              Delete Selected
+              <Download className="w-4 h-4" />
+              {downloadingBills ? 'Downloading...' : 'Download Bills'}
             </Button>
-          )}
-          <div className="ml-auto flex items-center gap-2">
-            <span className="text-sm font-medium">Currency:</span>
-            <Combobox
-              value={currency}
-              onChange={setCurrency}
-              options={currencyOptions}
-            />
-          </div>
-        </div>
 
-        <div className="flex items-center gap-4 mb-6">
-          <div className="flex items-center gap-2">
-            <Input
-              type="date"
-              value={dateFilter.start}
-              onChange={(e) => setDateFilter(prev => ({ ...prev, start: e.target.value }))}
-              className="w-40"
-            />
-            <span>to</span>
-            <Input
-              type="date"
-              value={dateFilter.end}
-              onChange={(e) => setDateFilter(prev => ({ ...prev, end: e.target.value }))}
-              className="w-40"
-            />
+            {table.getFilteredSelectedRowModel().rows.length > 0 && (
+              <div className="flex items-center">
+                <Button
+                  variant="destructive"
+                  className="flex items-center gap-2 rounded-r-none"
+                  onClick={handleDeleteSelected}
+                  disabled={deletingTransactions}
+                >
+                  <Trash2 className="w-4 h-4" />
+                  {deletingTransactions ? 'Deleting...' : `Delete Selected (${table.getFilteredSelectedRowModel().rows.length})`}
+                </Button>
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button
+                      variant="destructive"
+                      className="px-2 rounded-l-none border-l border-destructive-foreground/20"
+                      disabled={deletingTransactions}
+                    >
+                      <ChevronDown className="w-4 h-4" />
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end">
+                    <DropdownMenuItem
+                      onClick={handleDeleteSelectedBills}
+                      disabled={deletingTransactions}
+                    >
+                      <Trash2 className="w-4 h-4 mr-2" />
+                      Delete Bills from Selected
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              </div>
+            )}
+            <div className="ml-auto flex items-center gap-2">
+              <span className="text-sm font-medium">Currency:</span>
+              <Combobox
+                value={currency}
+                onChange={setCurrency}
+                options={currencyOptions}
+              />
+            </div>
           </div>
 
+          <div className="flex items-center gap-4">
+        <div className="flex items-center gap-2">
           <Input
-            placeholder="Search transactions..."
-            value={(table.getColumn("description")?.getFilterValue() as string) ?? ""}
-            onChange={(event) =>
-              table.getColumn("description")?.setFilterValue(event.target.value)
-            }
-            className="max-w-sm"
+            type="date"
+            value={dateFilter.start}
+            onChange={(e) => setDateFilter(prev => ({ ...prev, start: e.target.value }))}
+            className="w-40"
+          />
+          <span>to</span>
+          <Input
+            type="date"
+            value={dateFilter.end}
+            onChange={(e) => setDateFilter(prev => ({ ...prev, end: e.target.value }))}
+            className="w-40"
           />
         </div>
 
-        <div className="rounded-md border">
-          <Table>
-            <TableHeader>
-              {table.getHeaderGroups().map((headerGroup) => (
-                <TableRow key={headerGroup.id}>
-                  {headerGroup.headers.map((header) => (
-                    <TableHead key={header.id}>
-                      {header.isPlaceholder
-                        ? null
-                        : flexRender(
-                            header.column.columnDef.header,
-                            header.getContext()
-                          )}
-                    </TableHead>
-                  ))}
-                </TableRow>
-              ))}
-            </TableHeader>
-            <TableBody>
-              {table.getRowModel().rows?.length ? (
-                table.getRowModel().rows.map((row) => (
-                  <TableRow
-                    key={row.id}
-                    data-state={row.getIsSelected() && "selected"}
-                  >
-                    {row.getVisibleCells().map((cell) => (
-                      <TableCell key={cell.id}>
-                        {flexRender(cell.column.columnDef.cell, cell.getContext())}
-                      </TableCell>
-                    ))}
-                  </TableRow>
-                ))
-              ) : (
-                <TableRow>
-                  <TableCell
-                    colSpan={columns.length}
-                    className="h-24 text-center"
-                  >
-                    No results.
-                  </TableCell>
-                </TableRow>
-              )}
-            </TableBody>
-          </Table>
-        </div>
-        <div className="flex items-center justify-between space-x-2 py-4">
-          <div className="flex-1 text-sm text-muted-foreground">
-            {table.getFilteredSelectedRowModel().rows.length} of{" "}
-            {table.getFilteredRowModel().rows.length} transaction(s) selected.
-          </div>
-          <Pagination>
-            <PaginationContent>
-              <PaginationItem>
-                <PaginationPrevious
-                  onClick={() => table.previousPage()}
-                  disabled={!table.getCanPreviousPage()}
-                />
-              </PaginationItem>
-              
-              {getPageNumbers().map((pageNum, idx) => (
-                <PaginationItem key={idx}>
-                  {pageNum === null ? (
-                    <PaginationEllipsis />
-                  ) : (
-                    <PaginationLink
-                      isActive={currentPage === pageNum}
-                      onClick={() => table.setPageIndex(pageNum - 1)}
-                    >
-                      {pageNum}
-                    </PaginationLink>
-                  )}
-                </PaginationItem>
-              ))}
+        <TransactionFilter
+          showDebitOnly={showDebitOnly}
+          showBillNotUploaded={showBillNotUploaded}
+          onDebitOnlyChange={setShowDebitOnly}
+          onBillNotUploadedChange={setShowBillNotUploaded}
+        />
 
-              <PaginationItem>
-                <PaginationNext
-                  onClick={() => table.nextPage()}
-                  disabled={!table.getCanNextPage()}
-                />
-              </PaginationItem>
-            </PaginationContent>
-          </Pagination>
+        <Input
+          placeholder="Search transactions..."
+          value={(table.getColumn("description")?.getFilterValue() as string) ?? ""}
+          onChange={(event) =>
+            table.getColumn("description")?.setFilterValue(event.target.value)
+          }
+          className="max-w-sm"
+        />
+          </div>
+        </div>
+
+        <div>
+          <div className="rounded-t-md border border-b-0">
+        <Table>
+          <TableHeader>
+            {table.getHeaderGroups().map((headerGroup) => (
+          <TableRow key={headerGroup.id}>
+            {headerGroup.headers.map((header) => (
+              <TableHead key={header.id}>
+            {header.isPlaceholder
+              ? null
+              : flexRender(
+              header.column.columnDef.header,
+              header.getContext()
+                )}
+              </TableHead>
+            ))}
+          </TableRow>
+            ))}
+          </TableHeader>
+          <TableBody>
+          {processingStatement && (
+            <TableRow>
+          <TableCell
+            colSpan={columns.length}
+            className="h-24 text-center"
+          >
+            <div className="flex flex-col items-center justify-center">
+              <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary mb-4"></div>
+              <p className="font-medium text-base">Processing statement data...</p>
+              <p className="text-sm text-muted-foreground">This may take a few minutes</p>
+            </div>
+          </TableCell>
+            </TableRow>
+          )}
+            {table.getRowModel().rows?.length ? (
+          table.getRowModel().rows.map((row) => (
+            <TableRow
+              key={row.id}
+              data-state={row.getIsSelected() && "selected"}
+                      onClick={(e) => {
+                        // Don't toggle if clicking on interactive elements
+                        if (
+                          e.target instanceof HTMLElement &&
+                          (e.target.closest('button') || 
+                           e.target.closest('input') || 
+                           e.target.closest('[role="checkbox"]'))
+                        ) {
+                          return;
+                        }
+                        row.toggleSelected();
+                      }}
+                      className="cursor-default"
+            >
+              {row.getVisibleCells().map((cell) => (
+            <TableCell key={cell.id} >
+              {flexRender(cell.column.columnDef.cell, cell.getContext())}
+            </TableCell>
+              ))}
+            </TableRow>
+          ))
+          ) : (<>
+            {!processingStatement && (
+          <TableRow>
+            <TableCell
+              colSpan={columns.length}
+              className="h-24 text-center"
+            >
+              <span className="text-sm text-muted-foreground">
+              {loading ? "Loading transactions..." : "No transactions found"}
+              </span>
+            </TableCell>
+          </TableRow>
+            )}
+          </>)}
+          </TableBody>
+        </Table>
+          </div>
+        </div>
+
+        <div className="sticky-pagination py-4">
+          <div className="flex items-center justify-between">
+        <div className="flex items-center gap-6">
+          <div className="flex items-center gap-2">
+            <div className="flex border rounded-md overflow-hidden">
+          {[25, 50, 100].map((size) => (
+            <Button
+              key={size}
+              className={`h-8 px-3 text-xs transition-colors rounded-none outline outline-1 outline-border ${
+            pageSize === size
+            ? 'bg-primary text-primary-foreground'
+            : 'bg-background hover:bg-muted text-muted-foreground'
+                          }`
+                      }
+              onClick={() => table.setPageSize(size)}
+            >
+              {size}
+            </Button>
+          ))}
+            </div>
+            <span className="text-sm text-muted-foreground">
+          transactions per page
+            </span>
+          </div>
+          {/* <div className="text-sm text-muted-foreground">
+            {table.getFilteredSelectedRowModel().rows.length} of{" "}
+            {table.getFilteredRowModel().rows.length} row(s) selected
+          </div> */}
+        </div>
+        
+        <div className="flex items-center gap-4">
+          {/* <div className="text-xs font-medium">
+            Page {pageIndex + 1} of{" "}
+            {table.getPageCount()}
+          </div> */}
+          <div className="text-xs text-muted-foreground">
+            {pageIndex * pageSize + 1}-
+            {Math.min(
+          (pageIndex + 1) * pageSize,
+          table.getFilteredRowModel().rows.length
+            )} of {table.getFilteredRowModel().rows.length}
+          </div>
+          <div className="flex items-center gap-2">
+            <Button
+          variant="outline"
+          className="h-8 w-8 p-0 btn-outline"
+          onClick={() => table.setPageIndex(0)}
+          disabled={!table.getCanPreviousPage()}
+            >
+          <ChevronsLeft className="h-4 w-4" />
+            </Button>
+            <Button
+          variant="outline"
+          className="h-8 w-8 p-0 btn-outline"
+          onClick={() => table.previousPage()}
+          disabled={!table.getCanPreviousPage()}
+            >
+          <ChevronLeft className="h-4 w-4" />
+            </Button>
+            <Button
+          variant="outline"
+          className="h-8 w-8 p-0 btn-outline"
+          onClick={() => table.nextPage()}
+          disabled={!table.getCanNextPage()}
+            >
+          <ChevronRight className="h-4 w-4" />
+            </Button>
+            <Button
+          variant="outline"
+          className="h-8 w-8 p-0 btn-outline"
+          onClick={() => table.setPageIndex(table.getPageCount() - 1)}
+          disabled={!table.getCanNextPage()}
+            >
+          <ChevronsRight className="h-4 w-4" />
+            </Button>
+          </div>
+        </div>
+          </div>
         </div>
       </main>
     </div>

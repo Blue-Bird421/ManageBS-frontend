@@ -1,7 +1,7 @@
-import React from 'react';
-import { Navigate } from 'react-router-dom';
-import { useAuth } from '../hooks/useAuth';
-import { LoadingPage } from './LoadingPage';
+import React from 'react'
+import { Navigate } from 'react-router-dom'
+import { useAuth } from '../hooks/useAuth'
+import { LoadingPage } from './LoadingPage'
 
 interface PrivateRouteProps {
   children: React.ReactNode;

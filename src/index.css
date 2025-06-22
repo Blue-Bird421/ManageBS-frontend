@@ -36,33 +36,33 @@
   }
  
   .dark {
-    --background: 222.2 84% 4.9%;
-    --foreground: 210 40% 98%;
+    --background: 0 0% 1.2%; /* #030303 */
+    --foreground: 0 0% 98%;
  
-    --card: 222.2 84% 4.9%;
-    --card-foreground: 210 40% 98%;
+    --card: 0 0% 3.9%;
+    --card-foreground: 0 0% 98%;
  
-    --popover: 222.2 84% 4.9%;
-    --popover-foreground: 210 40% 98%;
+    --popover: 0 0% 3.9%;
+    --popover-foreground: 0 0% 98%;
  
-    --primary: 210 40% 98%;
-    --primary-foreground: 222.2 47.4% 11.2%;
+    --primary: 20 10% 94.1%;
+    --primary-foreground: 0 0% 9%;
  
-    --secondary: 217.2 32.6% 17.5%;
-    --secondary-foreground: 210 40% 98%;
+    --secondary: 0 0% 14.9%;
+    --secondary-foreground: 0 0% 98%;
  
-    --muted: 217.2 32.6% 17.5%;
-    --muted-foreground: 215 20.2% 65.1%;
+    --muted: 0 0% 14.9%;
+    --muted-foreground: 0 0% 63.9%;
  
-    --accent: 217.2 32.6% 17.5%;
-    --accent-foreground: 210 40% 98%;
+    --accent: 0 0% 14.9%;
+    --accent-foreground: 0 0% 98%;
  
     --destructive: 0 62.8% 30.6%;
-    --destructive-foreground: 210 40% 98%;
+    --destructive-foreground: 0 0% 98%;
  
-    --border: 217.2 32.6% 17.5%;
-    --input: 217.2 32.6% 17.5%;
-    --ring: 212.7 26.8% 83.9%;
+    --border: 0 0% 14.9%;
+    --input: 0 0% 14.9%;
+    --ring: 0 0% 83.1%;
   }
 }
  
@@ -72,5 +72,317 @@
   }
   body {
     @apply bg-background text-foreground;
+  }
+}
+
+/* Modern flowing background */
+.modern-background {
+  position: relative;
+  overflow: hidden;
+}
+
+.modern-background::before {
+  content: '';
+  position: absolute;
+  top: -50%;
+  left: -50%;
+  width: 200%;
+  height: 200%;
+  background: 
+    radial-gradient(circle at 20% 30%, hsl(var(--primary) / 0.08) 0%, transparent 50%),
+    radial-gradient(circle at 80% 20%, hsl(var(--secondary) / 0.06) 0%, transparent 50%),
+    radial-gradient(circle at 40% 70%, hsl(var(--accent) / 0.04) 0%, transparent 50%),
+    radial-gradient(circle at 90% 80%, hsl(var(--primary) / 0.05) 0%, transparent 50%),
+    linear-gradient(135deg, hsl(var(--background)) 0%, hsl(var(--muted) / 0.3) 100%);
+  animation: float 20s ease-in-out infinite;
+  z-index: -2;
+}
+
+.modern-background::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: 
+    radial-gradient(ellipse 80% 50% at 20% 40%, hsl(var(--primary) / 0.03) 0%, transparent 60%),
+    radial-gradient(ellipse 60% 80% at 80% 60%, hsl(var(--secondary) / 0.04) 0%, transparent 60%);
+  animation: drift 25s ease-in-out infinite reverse;
+  z-index: -1;
+}
+
+@keyframes float {
+  0%, 100% {
+    transform: translate(0, 0) rotate(0deg) scale(1);
+  }
+  33% {
+    transform: translate(-2%, -1%) rotate(1deg) scale(1.02);
+  }
+  66% {
+    transform: translate(1%, 2%) rotate(-0.5deg) scale(0.98);
+  }
+}
+
+@keyframes drift {
+  0%, 100% {
+    transform: translate(0, 0) scale(1);
+  }
+  50% {
+    transform: translate(1%, -1%) scale(1.05);
+  }
+}
+
+/* Organic flowing shapes */
+.flowing-shapes {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  overflow: hidden;
+  z-index: -1;
+}
+
+.shape {
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(40px);
+  opacity: 0.6;
+  animation: organic-flow 30s ease-in-out infinite;
+}
+
+.shape-1 {
+  width: 300px;
+  height: 200px;
+  background: linear-gradient(45deg, hsl(var(--primary) / 0.1), hsl(var(--secondary) / 0.05));
+  top: 10%;
+  left: 10%;
+  animation-delay: 0s;
+}
+
+.shape-2 {
+  width: 200px;
+  height: 300px;
+  background: linear-gradient(-45deg, hsl(var(--accent) / 0.08), hsl(var(--primary) / 0.04));
+  top: 60%;
+  right: 15%;
+  animation-delay: -10s;
+}
+
+.shape-3 {
+  width: 250px;
+  height: 250px;
+  background: linear-gradient(90deg, hsl(var(--secondary) / 0.06), hsl(var(--muted) / 0.08));
+  bottom: 20%;
+  left: 20%;
+  animation-delay: -20s;
+}
+
+@keyframes organic-flow {
+  0%, 100% {
+    transform: translate(0, 0) scale(1) rotate(0deg);
+    border-radius: 50% 40% 60% 30%;
+  }
+  25% {
+    transform: translate(20px, -30px) scale(1.1) rotate(90deg);
+    border-radius: 40% 60% 30% 50%;
+  }
+  50% {
+    transform: translate(-10px, 20px) scale(0.9) rotate(180deg);
+    border-radius: 60% 30% 50% 40%;
+  }
+  75% {
+    transform: translate(30px, 10px) scale(1.05) rotate(270deg);
+    border-radius: 30% 50% 40% 60%;
+  }
+}
+
+/* Subtle wave pattern */
+.wave-pattern {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background-image: 
+    radial-gradient(circle at 1px 1px, hsl(var(--muted-foreground) / 0.03) 1px, transparent 0);
+  background-size: 40px 40px;
+  animation: wave-drift 40s linear infinite;
+  z-index: -3;
+}
+
+@keyframes wave-drift {
+  0% {
+    transform: translateX(0) translateY(0);
+  }
+  100% {
+    transform: translateX(40px) translateY(40px);
+  }
+}
+
+/* Dark mode adjustments */
+.dark .modern-background::before {
+  background: 
+    radial-gradient(circle at 20% 30%, hsl(var(--primary) / 0.12) 0%, transparent 50%),
+    radial-gradient(circle at 80% 20%, hsl(var(--secondary) / 0.08) 0%, transparent 50%),
+    radial-gradient(circle at 40% 70%, hsl(var(--accent) / 0.06) 0%, transparent 50%),
+    radial-gradient(circle at 90% 80%, hsl(var(--primary) / 0.07) 0%, transparent 50%),
+    linear-gradient(135deg, hsl(var(--background)) 0%, hsl(var(--muted) / 0.2) 100%);
+}
+
+.dark .modern-background::after {
+  background: 
+    radial-gradient(ellipse 80% 50% at 20% 40%, hsl(var(--primary) / 0.05) 0%, transparent 60%),
+    radial-gradient(ellipse 60% 80% at 80% 60%, hsl(var(--secondary) / 0.06) 0%, transparent 60%);
+}
+
+.dark .shape-1 {
+  background: linear-gradient(45deg, hsl(var(--primary) / 0.15), hsl(var(--secondary) / 0.08));
+}
+
+.dark .shape-2 {
+  background: linear-gradient(-45deg, hsl(var(--accent) / 0.12), hsl(var(--primary) / 0.06));
+}
+
+.dark .shape-3 {
+  background: linear-gradient(90deg, hsl(var(--secondary) / 0.1), hsl(var(--muted) / 0.12));
+}
+
+/* Grid pattern for backgrounds */
+.bg-grid-pattern {
+  background-image: radial-gradient(circle, hsl(var(--muted-foreground) / 0.1) 1px, transparent 1px);
+  background-size: 20px 20px;
+}
+
+/* Custom scrollbar for dark theme */
+.dark ::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+.dark ::-webkit-scrollbar-track {
+  background: hsl(var(--background));
+}
+
+.dark ::-webkit-scrollbar-thumb {
+  background: hsl(var(--muted));
+  border-radius: 4px;
+}
+
+.dark ::-webkit-scrollbar-thumb:hover {
+  background: hsl(var(--muted-foreground));
+}
+
+/* Sticky positioning styles */
+.sticky-header {
+  position: sticky;
+  top: 0;
+  z-index: 50;
+  backdrop-filter: blur(8px);
+  background: hsl(var(--background) / 0.8);
+  border-bottom: 1px solid hsl(var(--border));
+}
+
+.sticky-controls {
+  position: sticky;
+  top: 64px;
+  z-index: 40;
+  backdrop-filter: blur(8px);
+  background: hsl(var(--background) / 0.9);
+  border-bottom: 1px solid hsl(var(--border));
+}
+
+.sticky-pagination {
+  position: sticky;
+  bottom: 0;
+  z-index: 40;
+  backdrop-filter: blur(8px);
+  background: hsl(var(--background) / 0.9);
+  border-top: 1px solid hsl(var(--border));
+}
+
+/* Table container with proper scrolling */
+.table-container {
+  height: calc(100vh - 300px);
+  overflow: auto;
+}
+
+/* Button styling to match the image */
+.btn-outline {
+  background: hsl(var(--background));
+  border: 1px solid hsl(var(--border));
+  color: hsl(var(--foreground));
+}
+
+.dark .btn-outline {
+  background: hsl(var(--background));
+  border: 1px solid hsl(var(--border));
+  color: hsl(var(--foreground));
+}
+
+.dark .btn-outline:hover {
+  background: hsl(var(--muted));
+}
+
+.dark .btn-secondary {
+  background: hsl(var(--muted));
+  color: hsl(var(--foreground));
+  border: 1px solid hsl(var(--border));
+}
+
+.dark .btn-secondary:hover {
+  background: hsl(var(--accent));
+}
+
+/* Smooth animations */
+@keyframes fadeInUp {
+  from {
+    opacity: 0;
+    transform: translateY(30px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-fade-in-up {
+  animation: fadeInUp 0.6s ease-out;
+}
+
+/* Content depth and layering */
+.content-layer {
+  position: relative;
+  z-index: 10;
+}
+
+/* Subtle parallax effect */
+@media (prefers-reduced-motion: no-preference) {
+  .parallax-slow {
+    animation: parallax-drift 60s ease-in-out infinite;
+  }
+  
+  .parallax-medium {
+    animation: parallax-drift 45s ease-in-out infinite reverse;
+  }
+  
+  .parallax-fast {
+    animation: parallax-drift 30s ease-in-out infinite;
+  }
+}
+
+@keyframes parallax-drift {
+  0%, 100% {
+    transform: translateY(0px) translateX(0px);
+  }
+  25% {
+    transform: translateY(-10px) translateX(5px);
+  }
+  50% {
+    transform: translateY(5px) translateX(-8px);
+  }
+  75% {
+    transform: translateY(-5px) translateX(3px);
   }
 }
