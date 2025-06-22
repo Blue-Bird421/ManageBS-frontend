@@ -2,7 +2,7 @@ import React from 'react'
 import { cn } from "../lib/utils"
 
 interface LoadingScreenProps {
-  progress?: number
+  progress?: number;
 }
 
 export function LoadingScreen({ progress }: LoadingScreenProps) {
@@ -12,7 +12,7 @@ export function LoadingScreen({ progress }: LoadingScreenProps) {
         {/* Circular Progress */}
         <div className="relative w-32 h-32">
           <div className="absolute inset-0 border-4 border-muted rounded-full" />
-          <div
+          <div 
             className="absolute inset-0 border-4 border-primary rounded-full"
             style={{
               clipPath: `polygon(0 0, 100% 0, 100% 100%, 0 100%)`,
@@ -33,7 +33,7 @@ export function LoadingScreen({ progress }: LoadingScreenProps) {
             Uploading Your Statement
           </h2>
           <p className="text-muted-foreground max-w-xs mx-auto">
-            Please wait while your document is being uploaded.
+            Please wait while your document is being uploaded. Do not close this window.
           </p>
         </div>
 
