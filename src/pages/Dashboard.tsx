@@ -17,6 +17,7 @@ import { Upload, Download, ArrowUpDown, Receipt, Trash2, ChevronLeft, ChevronRig
 import { transactionService, Transaction } from '../services/transactions';
 import Header from "../components/Header";
 import { LoadingScreen } from "../components/LoadingScreen";
+import { TransactionFilter } from "../components/TransactionFilter";
 import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
 import { Checkbox } from "../components/ui/checkbox";
@@ -45,6 +46,10 @@ export default function Dashboard() {
   const [columnFilters, setColumnFilters] = React.useState<ColumnFiltersState>([]);
   const [columnVisibility, setColumnVisibility] = React.useState<VisibilityState>({});
   const [rowSelection, setRowSelection] = React.useState({});
+  
+  // Custom filter states
+  const [showDebitOnly, setShowDebitOnly] = useState(false);
+  const [showBillNotUploaded, setShowBillNotUploaded] = useState(false);
   
   const [error, setError] = useState('');
   const [deletesuccess, setDeleteSuccess] = useState('');
@@ -181,6 +186,21 @@ export default function Dashboard() {
       },
     },
   ];
+
+  // Filter transactions based on custom filters
+  const filteredTransactions = React.useMemo(() => {
+    let filtered = transactions;
+
+    if (showDebitOnly) {
+      filtered = filtered.filter(transaction => parseFloat(transaction.amount.toString()) < 0);
+    }
+
+    if (showBillNotUploaded) {
+      filtered = filtered.filter(transaction => !transaction.bill);
+    }
+
+    return filtered;
+  }, [transactions, showDebitOnly, showBillNotUploaded]);
 
   useEffect(() => {
     fetchTransactions();
@@ -415,7 +435,7 @@ export default function Dashboard() {
   };
 
   const table = useReactTable({
-    data: transactions,
+    data: filteredTransactions,
     columns,
     onSortingChange: setSorting,
     onColumnFiltersChange: setColumnFilters,
@@ -444,13 +464,13 @@ export default function Dashboard() {
       <main className="w-[90%] mx-auto px-4 pt-8">
         {error && (
           <div className="mb-4 bg-destructive/10 text-destructive p-4 rounded-lg">
-            Error: {error}
+        Error: {error}
           </div>
         )}
 
         {deletesuccess && (
           <div className="mb-4 bg-green-100 text-green-800 p-4 rounded-lg">
-            {deletesuccess}
+        {deletesuccess}
           </div>
         )}
 
@@ -527,73 +547,79 @@ export default function Dashboard() {
           </div>
 
           <div className="flex items-center gap-4">
-            <div className="flex items-center gap-2">
-              <Input
-                type="date"
-                value={dateFilter.start}
-                onChange={(e) => setDateFilter(prev => ({ ...prev, start: e.target.value }))}
-                className="w-40"
-              />
-              <span>to</span>
-              <Input
-                type="date"
-                value={dateFilter.end}
-                onChange={(e) => setDateFilter(prev => ({ ...prev, end: e.target.value }))}
-                className="w-40"
-              />
-            </div>
+        <div className="flex items-center gap-2">
+          <Input
+            type="date"
+            value={dateFilter.start}
+            onChange={(e) => setDateFilter(prev => ({ ...prev, start: e.target.value }))}
+            className="w-40"
+          />
+          <span>to</span>
+          <Input
+            type="date"
+            value={dateFilter.end}
+            onChange={(e) => setDateFilter(prev => ({ ...prev, end: e.target.value }))}
+            className="w-40"
+          />
+        </div>
 
-            <Input
-              placeholder="Search transactions..."
-              value={(table.getColumn("description")?.getFilterValue() as string) ?? ""}
-              onChange={(event) =>
-                table.getColumn("description")?.setFilterValue(event.target.value)
-              }
-              className="max-w-sm"
-            />
+        <TransactionFilter
+          showDebitOnly={showDebitOnly}
+          showBillNotUploaded={showBillNotUploaded}
+          onDebitOnlyChange={setShowDebitOnly}
+          onBillNotUploadedChange={setShowBillNotUploaded}
+        />
+
+        <Input
+          placeholder="Search transactions..."
+          value={(table.getColumn("description")?.getFilterValue() as string) ?? ""}
+          onChange={(event) =>
+            table.getColumn("description")?.setFilterValue(event.target.value)
+          }
+          className="max-w-sm"
+        />
           </div>
         </div>
 
         <div>
           <div className="rounded-t-md border border-b-0">
-            <Table>
-              <TableHeader>
-                {table.getHeaderGroups().map((headerGroup) => (
-                  <TableRow key={headerGroup.id}>
-                    {headerGroup.headers.map((header) => (
-                      <TableHead key={header.id}>
-                        {header.isPlaceholder
-                        ? null
-                        : flexRender(
-                          header.column.columnDef.header,
-                          header.getContext()
-                        )}
-                      </TableHead>
-                    ))}
-                  </TableRow>
-                ))}
-              </TableHeader>
-
-              <TableBody>
-                {processingStatement && (
-                  <TableRow>
-                    <TableCell
-                      colSpan={columns.length}
-                      className="h-24 text-center"
-                    >
-                      <div className="flex flex-col items-center justify-center">
-                        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary mb-4"></div>
-                        <p className="font-medium text-base">Processing statement data...</p>
-                        <p className="text-sm text-muted-foreground">This may take a few minutes</p>
-                      </div>
-                    </TableCell>
-                  </TableRow>
+        <Table>
+          <TableHeader>
+            {table.getHeaderGroups().map((headerGroup) => (
+          <TableRow key={headerGroup.id}>
+            {headerGroup.headers.map((header) => (
+              <TableHead key={header.id}>
+            {header.isPlaceholder
+              ? null
+              : flexRender(
+              header.column.columnDef.header,
+              header.getContext()
                 )}
-                {table.getRowModel().rows?.length ? (
-                  table.getRowModel().rows.map((row) => (
-                    <TableRow
-                      key={row.id}
-                      data-state={row.getIsSelected() && "selected"}
+              </TableHead>
+            ))}
+          </TableRow>
+            ))}
+          </TableHeader>
+          <TableBody>
+          {processingStatement && (
+            <TableRow>
+          <TableCell
+            colSpan={columns.length}
+            className="h-24 text-center"
+          >
+            <div className="flex flex-col items-center justify-center">
+              <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary mb-4"></div>
+              <p className="font-medium text-base">Processing statement data...</p>
+              <p className="text-sm text-muted-foreground">This may take a few minutes</p>
+            </div>
+          </TableCell>
+            </TableRow>
+          )}
+            {table.getRowModel().rows?.length ? (
+          table.getRowModel().rows.map((row) => (
+            <TableRow
+              key={row.id}
+              data-state={row.getIsSelected() && "selected"}
                       onClick={(e) => {
                         // Don't toggle if clicking on interactive elements
                         if (
@@ -607,110 +633,110 @@ export default function Dashboard() {
                         row.toggleSelected();
                       }}
                       className="cursor-default"
-                    >
-                      {row.getVisibleCells().map((cell) => (
-                        <TableCell key={cell.id} >
-                          {flexRender(cell.column.columnDef.cell, cell.getContext())}
-                        </TableCell>
-                      ))}
-                    </TableRow>
-                  ))
-                ) : (<>
-                  {!processingStatement && (
-                    <TableRow>
-                      <TableCell
-                        colSpan={columns.length}
-                        className="h-24 text-center"
-                      >
-                        <span className="text-sm text-muted-foreground">
-                        {loading ? "Loading transactions..." : "No transactions found"}
-                        </span>
-                      </TableCell>
-                    </TableRow>
-                  )}
-                </>)}
-              </TableBody>
-            </Table>
+            >
+              {row.getVisibleCells().map((cell) => (
+            <TableCell key={cell.id} >
+              {flexRender(cell.column.columnDef.cell, cell.getContext())}
+            </TableCell>
+              ))}
+            </TableRow>
+          ))
+          ) : (<>
+            {!processingStatement && (
+          <TableRow>
+            <TableCell
+              colSpan={columns.length}
+              className="h-24 text-center"
+            >
+              <span className="text-sm text-muted-foreground">
+              {loading ? "Loading transactions..." : "No transactions found"}
+              </span>
+            </TableCell>
+          </TableRow>
+            )}
+          </>)}
+          </TableBody>
+        </Table>
           </div>
         </div>
 
         <div className="sticky-pagination py-4">
           <div className="flex items-center justify-between">
-            <div className="flex items-center gap-6">
-              <div className="flex items-center gap-2">
-                <div className="flex border rounded-md overflow-hidden">
-                  {[25, 50, 100].map((size) => (
-                    <Button
-                      key={size}
-                      className={`h-8 px-3 text-xs transition-colors rounded-none outline outline-1 outline-border ${
-                        pageSize === size
-                        ? 'bg-primary text-primary-foreground'
-                        : 'bg-background hover:bg-muted text-muted-foreground'
+        <div className="flex items-center gap-6">
+          <div className="flex items-center gap-2">
+            <div className="flex border rounded-md overflow-hidden">
+          {[25, 50, 100].map((size) => (
+            <Button
+              key={size}
+              className={`h-8 px-3 text-xs transition-colors rounded-none outline outline-1 outline-border ${
+            pageSize === size
+            ? 'bg-primary text-primary-foreground'
+            : 'bg-background hover:bg-muted text-muted-foreground'
                           }`
                       }
-                      onClick={() => table.setPageSize(size)}
-                    >
-                      {size}
-                    </Button>
-                  ))}
-                </div>
-                <span className="text-sm text-muted-foreground">
-                  transactions per page
-                </span>
-              </div>
-              {/* <div className="text-sm text-muted-foreground">
-                {table.getFilteredSelectedRowModel().rows.length} of{" "}
-                {table.getFilteredRowModel().rows.length} row(s) selected
-              </div> */}
+              onClick={() => table.setPageSize(size)}
+            >
+              {size}
+            </Button>
+          ))}
             </div>
+            <span className="text-sm text-muted-foreground">
+          transactions per page
+            </span>
+          </div>
+          {/* <div className="text-sm text-muted-foreground">
+            {table.getFilteredSelectedRowModel().rows.length} of{" "}
+            {table.getFilteredRowModel().rows.length} row(s) selected
+          </div> */}
+        </div>
         
-            <div className="flex items-center gap-4">
-              {/* <div className="text-xs font-medium">
-                Page {pageIndex + 1} of{" "}
-                {table.getPageCount()}
-              </div> */}
-              <div className="text-xs text-muted-foreground">
-                {pageIndex * pageSize + 1}-
-                {Math.min(
-                  (pageIndex + 1) * pageSize,
-                  table.getFilteredRowModel().rows.length
-                )} of {table.getFilteredRowModel().rows.length}
-              </div>
-              <div className="flex items-center gap-2">
-                <Button
-                  variant="outline"
-                  className="h-8 w-8 p-0 btn-outline"
-                  onClick={() => table.setPageIndex(0)}
-                  disabled={!table.getCanPreviousPage()}
-                >
-                  <ChevronsLeft className="h-4 w-4" />
-                </Button>
-                <Button
-                  variant="outline"
-                  className="h-8 w-8 p-0 btn-outline"
-                  onClick={() => table.previousPage()}
-                  disabled={!table.getCanPreviousPage()}
-                >
-                  <ChevronLeft className="h-4 w-4" />
-                </Button>
-                <Button
-                  variant="outline"
-                  className="h-8 w-8 p-0 btn-outline"
-                  onClick={() => table.nextPage()}
-                  disabled={!table.getCanNextPage()}
-                >
-                  <ChevronRight className="h-4 w-4" />
-                </Button>
-                <Button
-                  variant="outline"
-                  className="h-8 w-8 p-0 btn-outline"
-                  onClick={() => table.setPageIndex(table.getPageCount() - 1)}
-                  disabled={!table.getCanNextPage()}
-                >
-                  <ChevronsRight className="h-4 w-4" />
-                </Button>
-              </div>
-            </div>
+        <div className="flex items-center gap-4">
+          {/* <div className="text-xs font-medium">
+            Page {pageIndex + 1} of{" "}
+            {table.getPageCount()}
+          </div> */}
+          <div className="text-xs text-muted-foreground">
+            {pageIndex * pageSize + 1}-
+            {Math.min(
+          (pageIndex + 1) * pageSize,
+          table.getFilteredRowModel().rows.length
+            )} of {table.getFilteredRowModel().rows.length}
+          </div>
+          <div className="flex items-center gap-2">
+            <Button
+          variant="outline"
+          className="h-8 w-8 p-0 btn-outline"
+          onClick={() => table.setPageIndex(0)}
+          disabled={!table.getCanPreviousPage()}
+            >
+          <ChevronsLeft className="h-4 w-4" />
+            </Button>
+            <Button
+          variant="outline"
+          className="h-8 w-8 p-0 btn-outline"
+          onClick={() => table.previousPage()}
+          disabled={!table.getCanPreviousPage()}
+            >
+          <ChevronLeft className="h-4 w-4" />
+            </Button>
+            <Button
+          variant="outline"
+          className="h-8 w-8 p-0 btn-outline"
+          onClick={() => table.nextPage()}
+          disabled={!table.getCanNextPage()}
+            >
+          <ChevronRight className="h-4 w-4" />
+            </Button>
+            <Button
+          variant="outline"
+          className="h-8 w-8 p-0 btn-outline"
+          onClick={() => table.setPageIndex(table.getPageCount() - 1)}
+          disabled={!table.getCanNextPage()}
+            >
+          <ChevronsRight className="h-4 w-4" />
+            </Button>
+          </div>
+        </div>
           </div>
         </div>
       </main>
