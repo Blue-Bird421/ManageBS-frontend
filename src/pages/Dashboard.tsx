@@ -189,7 +189,14 @@ export default function Dashboard() {
 
   // Filter transactions based on custom filters
   const filteredTransactions = React.useMemo(() => {
-    let filtered = transactions;
+    let filtered = transactions.filter(transaction => {
+      const transactionDate = new Date(transaction.date);
+      const startDate = dateFilter.start ? new Date(dateFilter.start) : null;
+      const endDate = dateFilter.end ? new Date(dateFilter.end) : null;
+      
+      return (!startDate || transactionDate >= startDate) && 
+              (!endDate || transactionDate <= endDate);
+    });
 
     if (showDebitOnly) {
       filtered = filtered.filter(transaction => parseFloat(transaction.amount.toString()) < 0);
@@ -200,26 +207,17 @@ export default function Dashboard() {
     }
 
     return filtered;
-  }, [transactions, showDebitOnly, showBillNotUploaded]);
+  }, [transactions, dateFilter,showDebitOnly, showBillNotUploaded]);
 
   useEffect(() => {
     fetchTransactions();
-  }, [dateFilter, deletesuccess]);
+  }, [deletesuccess]);
 
   const fetchTransactions = async () => {
     setLoading(true);
-
     try {
       const data = await transactionService.fetchTransactions();
-      const filteredData = data.filter((transaction: Transaction) => {
-        const transactionDate = new Date(transaction.date);
-        const startDate = dateFilter.start ? new Date(dateFilter.start) : null;
-        const endDate = dateFilter.end ? new Date(dateFilter.end) : null;
-        
-        return (!startDate || transactionDate >= startDate) && 
-               (!endDate || transactionDate <= endDate);
-      });
-      setTransactions(filteredData);
+      setTransactions(data);
       setLoading(false);
     } catch (err) {
       setError('Failed to fetch transactions');
@@ -375,7 +373,7 @@ export default function Dashboard() {
     } catch (err) {
       setError('Failed to download bills');
       console.error(err);
-    }finally {
+    } finally {
       setDownloadingBills(false);
     }
   };
@@ -385,10 +383,10 @@ export default function Dashboard() {
     setDeletingTransactions(true);
     try {
       await Promise.all(
-        selectedRows.map(async row =>{ 
-          if(row.original.bill)
-            transactionService.deleteBill(row.original) ;
-          transactionService.deleteTransaction(row.original.id)
+        selectedRows.map(async row => {
+          if (row.original.bill)
+            await transactionService.deleteBill(row.original);
+          await transactionService.deleteTransaction(row.original.id);
           await fetchTransactions();
         })
       )
