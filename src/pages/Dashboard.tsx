@@ -618,19 +618,22 @@ export default function Dashboard() {
             <TableRow
               key={row.id}
               data-state={row.getIsSelected() && "selected"}
-                      onClick={(e) => {
-                        // Don't toggle if clicking on interactive elements
-                        if (
-                          e.target instanceof HTMLElement &&
-                          (e.target.closest('button') || 
-                           e.target.closest('input') || 
-                           e.target.closest('[role="checkbox"]'))
-                        ) {
-                          return;
-                        }
-                        row.toggleSelected();
-                      }}
-                      className="cursor-default"
+              onClick={(e) => {
+                // Don't toggle if clicking on interactive elements
+                if (
+                  // Skip row selection if we're not in multi-select mode
+                  table.getFilteredSelectedRowModel().rows.length === 0 ||
+                  // Skip row selection when clicking on interactive elements
+                  (e.target instanceof HTMLElement && 
+                    (e.target.closest('button') || 
+                      e.target.closest('input') || 
+                      e.target.closest('[role="checkbox"]')))
+                ) {
+                  return;
+                }
+                row.toggleSelected();
+              }}
+              className="cursor-default"
             >
               {row.getVisibleCells().map((cell) => (
             <TableCell key={cell.id} >
