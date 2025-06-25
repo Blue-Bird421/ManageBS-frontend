@@ -599,7 +599,7 @@ export default function Dashboard() {
             ))}
           </TableHeader>
           <TableBody>
-          {!processingStatement && (
+          {processingStatement && (
             <TableRow>
           <TableCell
             colSpan={columns.length}
