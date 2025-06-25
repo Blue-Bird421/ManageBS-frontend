@@ -43,9 +43,8 @@ export default function Dashboard() {
   const [deletesuccess, setDeleteSuccess] = useState('');
   const [uploadProgress, setUploadProgress] = useState(0);
   
-  const [{ pageIndex, pageSize }, setPagination] = React.useState<PaginationState>({ pageIndex: 0, pageSize: 25, })
-  const pagination = React.useMemo( () => ({ pageIndex, pageSize, }), [pageIndex, pageSize] )
-
+  const [{ pageIndex, pageSize }, setPagination] = React.useState<PaginationState>({ pageIndex: 0, pageSize: 25, });
+  const pagination = React.useMemo( () => ({ pageIndex, pageSize, }), [pageIndex, pageSize] );
 
   const columns: ColumnDef<Transaction>[] = [
     {
@@ -173,8 +172,41 @@ export default function Dashboard() {
     },
   });
 
+  // Pagination UI changes
+  useEffect(() => {
+    // Reset pagination when data changes
+    setPagination({ pageIndex: 0, pageSize });
+  }, [filteredTransactions]);
+
+  useEffect(() => {
+    // Reset row selection when page index changes
+    setRowSelection({});
+  }, [pageIndex]);
+
+  useEffect(() => {
+    // De-select paginated rows when page size changes
+    if (Object.keys(rowSelection).length === 0) return;
+    
+    // Get current visible row ids
+    const visibleRowIds = table?.getRowModel().rows.map(row => row.id);
+    
+    if (visibleRowIds) {
+      setRowSelection(prev => {
+        const updatedSelection = { ...prev };
+        
+        // Remove selections for rows that are no longer visible
+        Object.keys(updatedSelection).forEach(rowId => {
+          if (!visibleRowIds.includes(rowId)) {
+            delete updatedSelection[rowId];
+          }
+        });
+
+        return updatedSelection;
+      });
+    }
+  }, [pageSize, table]);
+
   const handleStatementUpload = async (file: File) => {
-    // setUploadingStatement(true);
     setError('');
     
     try {
@@ -200,8 +232,7 @@ export default function Dashboard() {
       }, 500);
 
       await processStatement(file);
-
-      // await fetchTransactions();
+      
     } catch (err) {
       // Handle specific error types
       if (err instanceof Error) {

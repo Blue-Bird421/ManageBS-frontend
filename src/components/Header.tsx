@@ -11,17 +11,8 @@ export default function Header() {
   const { user, loading } = useAuth();
   const { theme, setTheme } = useTheme();
 
-  // useEffect(() => {
-  //   supabase.auth.getUser().then(({ data }) => setUser(data.user));
-  //   const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
-  //     setUser(session?.user ?? null);
-  //   });
-  //   return () => { listener?.subscription.unsubscribe(); };
-  // }, []);
-
   const handleLogout = async () => {
     await supabase.auth.signOut();
-    // setUser(null);
     navigate("/");
   };
 
