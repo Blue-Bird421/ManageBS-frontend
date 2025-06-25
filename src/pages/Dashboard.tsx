@@ -599,7 +599,7 @@ export default function Dashboard() {
             ))}
           </TableHeader>
           <TableBody>
-          {processingStatement && (
+          {!processingStatement && (
             <TableRow>
           <TableCell
             colSpan={columns.length}
@@ -608,7 +608,7 @@ export default function Dashboard() {
             <div className="flex flex-col items-center justify-center">
               <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary mb-4"></div>
               <p className="font-medium text-base">Processing statement data...</p>
-              <p className="text-sm text-muted-foreground">This may take a few minutes</p>
+              <p className="text-sm text-muted-foreground">New transactions will be appended to the current list. This may take a few minutes.</p>
             </div>
           </TableCell>
             </TableRow>
