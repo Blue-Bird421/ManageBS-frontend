@@ -88,7 +88,7 @@ export default function UpdatePassword() {
         <div className="relative w-full max-w-md">
           <Card className="relative border-border/50 shadow-2xl">
             <CardContent className="flex items-center justify-center p-8">
-              <p className="text-muted-foreground">Verifying reset link...</p>
+              <p className="text-muted-foreground"><em>Verifying reset link...</em></p>
             </CardContent>
           </Card>
         </div>
@@ -141,7 +141,8 @@ export default function UpdatePassword() {
               <div className="space-y-2">
                 <label className="text-sm font-medium text-foreground" htmlFor="new-password">
                   New Password
-                </label>                <div className="relative">
+                </label>                
+                <div className="relative">
                   <Input
                     id="new-password"
                     name="password"
@@ -164,7 +165,8 @@ export default function UpdatePassword() {
               <div className="space-y-2">
                 <label className="text-sm font-medium text-foreground" htmlFor="confirm-password">
                   Confirm New Password
-                </label>                <div className="relative">
+                </label>                
+                <div className="relative">
                   <Input
                     id="confirm-password"
                     type={showPassword ? "text" : "password"}
