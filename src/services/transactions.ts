@@ -24,49 +24,69 @@ export const transactionService = {
     return data;
   },
 
-  async uploadStatement(file: File): Promise<any> {
+  async uploadStatement(file: File): Promise<string> {
     const { data: { user }, error: userError } = await supabase.auth.getUser();
     if (userError || !user) {
       throw new Error('User not authenticated');
     }
+    const userId = user.id;
     
     const fileType = file.type;
     const fileName = file.name;
-    const filePath = `${user.id}/${fileName}`;
+    const filePath = `${userId}/${fileName}`;
 
-    // Check if file exists in the 'statements' bucket
-    const { data: existingFile, error: existingFileError } = await supabase.storage
+    // Check if file exists in the 'statements' table
+    const { data: existingStatement, error: existingStatementError } = await supabase
       .from('statements')
-      .list(user.id, {
-      search: fileName
-      });
-    if (existingFileError) {
-      console.error('Error checking for existing file:', existingFileError);
-      throw existingFileError;
+      .select('id')
+      .eq('user_id', userId)
+      .eq('file_name', fileName)
+      .maybeSingle();
+    
+    if (existingStatementError) {
+      console.error('Error checking for existing statement:', existingStatementError);
+      throw existingStatementError;
     }
 
-    if (existingFile && existingFile.length > 0) {
-      console.warn('File already exists in the statements bucket:', fileName);
+    if (existingStatement) {
+      console.warn('Statement already exists in the database:', fileName);
       throw new Error('File already exists');
     }
 
     // Convert ArrayBuffer to Blob for upload
     const blob = new Blob([file], { type: fileType });
     
-    // Upload the bill to the 'bills' bucket in Supabase Storage
+    // Upload the file to the 'statements' bucket in Supabase Storage
     const { error: uploadError } = await supabase.storage
       .from('statements')
       .upload(filePath, blob, {
         contentType: fileType,
       });
 
-      if (uploadError) {
+    if (uploadError) {
       console.error('Error uploading Statement:', uploadError);
       throw uploadError;
     }
+    
+    // Create a record in the statements table
+    const { data: statementRecord, error: insertError } = await supabase
+      .from('statements')
+      .insert({
+        user_id: userId,
+        file_name: fileName
+      })
+      .select('id')
+      .single();
+    
+    if (insertError) {
+      console.error('Error creating statement record:', insertError);
+      throw insertError;
+    }
+
+    return statementRecord.id; // Return the ID of the inserted statement record
   },
   
-  async processStatement(file: File): Promise<any> {
+  async processStatement(file: File, statementId: string): Promise<any> {
     // Retrieve the user ID from Supabase
     const { data: { user }, error: userError } = await supabase.auth.getUser();
     if (userError || !user) {
@@ -76,6 +96,7 @@ export const transactionService = {
     const formData = new FormData();
     formData.append('fileName', file.name); // Add file name to the form data
     formData.append('userId', user.id); // Add user ID to the form data
+    formData.append('statementId', statementId); // Add statement ID to the form data
     
     const response = await fetch(`${server_URL}/api/transactions/statement`, {
       method: 'POST',

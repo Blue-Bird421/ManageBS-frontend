@@ -222,7 +222,7 @@ export default function Dashboard() {
         });
       }, 500);
 
-      await uploadStatement(file);
+      const statementId = await uploadStatement(file);
       
       // Complete the progress
       clearInterval(progressInterval);
@@ -231,7 +231,7 @@ export default function Dashboard() {
         setUploadProgress(0);
       }, 500);
 
-      await processStatement(file);
+      await processStatement({ file, statementId });
       
     } catch (err) {
       // Handle specific error types
@@ -239,7 +239,7 @@ export default function Dashboard() {
         if (err.message === 'File already exists') {
           setError(`${file.name} has already been uploaded. Please select a different file or rename this file before uploading.`);
         } else if (err.message === 'Failed to process statement') {
-          setError('Failed to process statement. Please ensure the file is in the correct format.');
+          setError('Failed to process statement. Internal server error.');
         } else {
           setError(`Failed to upload statement: ${err.message}`);
         }

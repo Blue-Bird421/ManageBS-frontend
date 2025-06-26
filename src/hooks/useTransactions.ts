@@ -91,15 +91,15 @@ export function useTransactions() {
   });
 
   // Mutation for uploading a statement
-  const uploadStatementMutation = useMutation<void, Error, File>({
-    // The actual API call to upload the statement file
+  const uploadStatementMutation = useMutation<string, Error, File>({
+    // The actual API call to upload the statement file and return the statement ID
     mutationFn: (file: File) => transactionService.uploadStatement(file),
   });
 
   // Mutation for processing a statement after upload
-  const processStatementMutation = useMutation<any, Error, File>({
+  const processStatementMutation = useMutation<any, Error, { file: File, statementId: string }>({
     // The actual API call to process the statement on the server
-    mutationFn: (file: File) => transactionService.processStatement(file),
+    mutationFn: ({ file, statementId }) => transactionService.processStatement(file, statementId),
     // After successful processing, refresh the transactions list
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['transactions'] });
