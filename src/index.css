@@ -286,7 +286,7 @@
 
 .sticky-controls {
   position: sticky;
-  top: 64px;
+  top: 0;
   z-index: 40;
   backdrop-filter: blur(8px);
   background: hsl(var(--background) / 0.9);

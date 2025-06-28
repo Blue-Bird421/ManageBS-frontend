@@ -7,14 +7,15 @@ import { transactionService, Transaction } from '../services/transactions';
  * This hook centralizes all transaction-related data fetching and mutations,
  * implementing optimistic updates to provide a responsive user experience.
  */
-export function useTransactions() {
+export function useTransactions(statementId?: string) {
   const queryClient = useQueryClient();
 
   // Fetch all transactions
   // This query will be automatically refreshed when mutations succeed
   const { data: transactions = [], isLoading, error } = useQuery<Transaction[], Error>({ 
-    queryKey: ['transactions'], 
-    queryFn: transactionService.fetchTransactions 
+    queryKey: ['transactions', statementId], 
+    queryFn: () => transactionService.fetchTransactions(statementId),
+    enabled: !!statementId // Only fetch if statementId is provided
   });
 
   // Mutation for uploading a bill to a transaction
@@ -26,14 +27,14 @@ export function useTransactions() {
     // Before making the API call, update the UI optimistically
     onMutate: async ({ transactionId, bill }) => {
       // Cancel any outgoing refetches to avoid overwriting our optimistic update
-      await queryClient.cancelQueries({ queryKey: ['transactions'] });
+      await queryClient.cancelQueries({ queryKey: ['transactions', statementId] });
       
       // Snapshot the current state for potential rollback
-      const previousTransactions = queryClient.getQueryData<Transaction[]>(['transactions']);
+      const previousTransactions = queryClient.getQueryData<Transaction[]>(['transactions', statementId]);
       
       // Optimistically update the cache with our expected result
       // Mark the bill as 'uploading' to show immediate feedback
-      queryClient.setQueryData<Transaction[]>(['transactions'], (old) =>
+      queryClient.setQueryData<Transaction[]>(['transactions', statementId], (old) =>
         old ? old.map(t => t.id === transactionId ? { ...t, bill: 'uploading' } : t) : []
       );
       
@@ -44,13 +45,13 @@ export function useTransactions() {
     // If the mutation fails, roll back to the previous state
     onError: (err, variables, context) => {
       if (context?.previousTransactions) {
-        queryClient.setQueryData(['transactions'], context.previousTransactions);
+        queryClient.setQueryData(['transactions', statementId], context.previousTransactions);
       }
     },
     
     // After the mutation (success or failure), refetch to ensure data consistency
     onSettled: () => {
-      queryClient.invalidateQueries({ queryKey: ['transactions'] });
+      queryClient.invalidateQueries({ queryKey: ['transactions', statementId] });
     },
   });
 
@@ -63,13 +64,13 @@ export function useTransactions() {
     // Before making the API call, update the UI optimistically
     onMutate: async (deletedTransaction) => {
       // Cancel any outgoing refetches
-      await queryClient.cancelQueries({ queryKey: ['transactions'] });
+      await queryClient.cancelQueries({ queryKey: ['transactions', statementId] });
       
       // Snapshot current state
-      const previousTransactions = queryClient.getQueryData<Transaction[]>(['transactions']);
+      const previousTransactions = queryClient.getQueryData<Transaction[]>(['transactions', statementId]);
       
       // Optimistically update to show 'deleting' state
-      queryClient.setQueryData<Transaction[]>(['transactions'], (old) =>
+      queryClient.setQueryData<Transaction[]>(['transactions', statementId], (old) =>
         old ? old.map(t => t.id === deletedTransaction.id ? { ...t, bill: 'deleting' } : t) : []
       );
       
@@ -80,13 +81,13 @@ export function useTransactions() {
     // Roll back on error
     onError: (err, variables, context) => {
       if (context?.previousTransactions) {
-        queryClient.setQueryData(['transactions'], context.previousTransactions);
+        queryClient.setQueryData(['transactions', statementId], context.previousTransactions);
       }
     },
     
     // Refetch after completion
     onSettled: () => {
-      queryClient.invalidateQueries({ queryKey: ['transactions'] });
+      queryClient.invalidateQueries({ queryKey: ['transactions', statementId] });
     },
   });
 
@@ -94,6 +95,10 @@ export function useTransactions() {
   const uploadStatementMutation = useMutation<string, Error, File>({
     // The actual API call to upload the statement file and return the statement ID
     mutationFn: (file: File) => transactionService.uploadStatement(file),
+    onSuccess: () => {
+      // Refresh statements list when a new statement is uploaded
+      queryClient.invalidateQueries({ queryKey: ['statements'] });
+    },
   });
 
   // Mutation for processing a statement after upload
@@ -102,7 +107,7 @@ export function useTransactions() {
     mutationFn: ({ file, statementId }) => transactionService.processStatement(file, statementId),
     // After successful processing, refresh the transactions list
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['transactions'] });
+      queryClient.invalidateQueries({ queryKey: ['transactions', statementId] });
     },
   });
 
@@ -114,13 +119,13 @@ export function useTransactions() {
     // Before making the API call, update the UI optimistically
     onMutate: async (transactionId) => {
       // Cancel any outgoing refetches
-      await queryClient.cancelQueries({ queryKey: ['transactions'] });
+      await queryClient.cancelQueries({ queryKey: ['transactions', statementId] });
       
       // Snapshot current state
-      const previousTransactions = queryClient.getQueryData<Transaction[]>(['transactions']);
+      const previousTransactions = queryClient.getQueryData<Transaction[]>(['transactions', statementId]);
       
       // Optimistically update by removing the transaction from the list
-      queryClient.setQueryData<Transaction[]>(['transactions'], (old) =>
+      queryClient.setQueryData<Transaction[]>(['transactions', statementId], (old) =>
         old ? old.filter(t => t.id !== transactionId) : []
       );
       
@@ -131,13 +136,13 @@ export function useTransactions() {
     // Roll back on error
     onError: (err, variables, context) => {
       if (context?.previousTransactions) {
-        queryClient.setQueryData(['transactions'], context.previousTransactions);
+        queryClient.setQueryData(['transactions', statementId], context.previousTransactions);
       }
     },
     
     // Refetch after completion
     onSettled: () => {
-      queryClient.invalidateQueries({ queryKey: ['transactions'] });
+      queryClient.invalidateQueries({ queryKey: ['transactions', statementId] });
     },
   });
 
@@ -158,11 +163,11 @@ export function useTransactions() {
    */
   const deleteSelectedTransactions = async (ids: string[]) => {
     // Snapshot current state for potential rollback
-    const previousTransactions = queryClient.getQueryData<Transaction[]>(['transactions']);
+    const previousTransactions = queryClient.getQueryData<Transaction[]>(['transactions', statementId]);
     
     try {
       // Optimistically update the UI by removing the selected transactions
-      queryClient.setQueryData<Transaction[]>(['transactions'], (old) =>
+      queryClient.setQueryData<Transaction[]>(['transactions', statementId], (old) =>
         old ? old.filter(t => !ids.includes(t.id)) : []
       );
       
@@ -178,13 +183,13 @@ export function useTransactions() {
       );
       
       // Refresh the transactions list to ensure consistency
-      queryClient.invalidateQueries({ queryKey: ['transactions'] });
+      queryClient.invalidateQueries({ queryKey: ['transactions', statementId] });
       
       return true;
     } catch (error) {
       // Roll back on error
       if (previousTransactions) {
-        queryClient.setQueryData(['transactions'], previousTransactions);
+        queryClient.setQueryData(['transactions', statementId], previousTransactions);
       }
       throw error;
     }
@@ -205,7 +210,7 @@ export function useTransactions() {
    */
   const deleteSelectedBills = async (ids: string[]) => {
     // Snapshot current state for potential rollback
-    const previousTransactions = queryClient.getQueryData<Transaction[]>(['transactions']);
+    const previousTransactions = queryClient.getQueryData<Transaction[]>(['transactions', statementId]);
     
     try {
       // Find transactions with bills
@@ -216,7 +221,7 @@ export function useTransactions() {
       }
       
       // Optimistically update to show bills as deleted
-      queryClient.setQueryData<Transaction[]>(['transactions'], (old) =>
+      queryClient.setQueryData<Transaction[]>(['transactions', statementId], (old) =>
         old ? old.map(t => ids.includes(t.id) && t.bill ? { ...t, bill: null } : t) : []
       );
       
@@ -226,13 +231,13 @@ export function useTransactions() {
       );
       
       // Refresh the transactions list to ensure consistency
-      queryClient.invalidateQueries({ queryKey: ['transactions'] });
+      queryClient.invalidateQueries({ queryKey: ['transactions', statementId] });
       
       return transactionsWithBills.length;
     } catch (error) {
       // Roll back on error
       if (previousTransactions) {
-        queryClient.setQueryData(['transactions'], previousTransactions);
+        queryClient.setQueryData(['transactions', statementId], previousTransactions);
       }
       throw error;
     }

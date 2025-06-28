@@ -10,15 +10,22 @@ export interface Transaction {
   amount: number;
   merchant_name: string;
   bill: string | null;
+  statement_id: string;
 }
 
 export const transactionService = {
-  async fetchTransactions(): Promise<any> {
-    const { data, error } = await supabase
+  async fetchTransactions(statementId?: string): Promise<any> {
+    let query = supabase
       .from('transactions')
       .select('*')
       .order('date', { ascending: true })
       .order('amount', { ascending: false });
+
+    if (statementId) {
+      query = query.eq('statement_id', statementId);
+    }
+
+    const { data, error } = await query;
 
     if (error) throw error;
     return data;
@@ -181,7 +188,7 @@ export const transactionService = {
     return new Promise((resolve, reject) => {
       reader.onload = () => {
         const arrayBuffer = reader.result;
-        resolve(arrayBuffer);
+          resolve(arrayBuffer);
       };
       reader.onerror = (err) => {
         console.error('Error reading bill:', err);

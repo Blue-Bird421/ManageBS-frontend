@@ -152,22 +152,6 @@ export const TransactionControls: React.FC<TransactionControlsProps> = ({
   return (
     <div className="sticky-controls py-4 mb-4">
       <div className="flex gap-4 mb-4">        
-        <div className="relative">
-          <input
-            type="file"
-            accept=".pdf"
-            onChange={handleStatementUpload}
-            className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
-            disabled={uploadingStatement || processingStatement}
-          />
-          <Button 
-            disabled={uploadingStatement || processingStatement} 
-            className="flex items-center gap-2 text-primary-foreground"
-          >
-            <Upload className="w-4 h-4" />
-            {uploadingStatement ? 'Uploading...' : processingStatement ? 'Processing...' : 'Upload Statement'}
-          </Button>
-        </div>        
         <Button 
           variant="secondary" 
           className="flex items-center gap-2" 
